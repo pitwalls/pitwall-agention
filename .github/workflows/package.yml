@@ -9,6 +9,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: |
           grep -Eq '^[0-9a-f]{40}$' .pitwall-sdk-rev
           test -f Cargo.lock
