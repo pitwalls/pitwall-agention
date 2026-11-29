@@ -1,0 +1,237 @@
+{
+  "v": 2,
+  "id": "agention",
+  "name": "Agention",
+  "version": "3.0.0",
+  "pitwall": ">=0.9.0",
+  "icon": "inbox",
+  "description": "Your coding agents’ questions, replies and server setup in one inbox",
+  "license": "Apache-2.0",
+  "contributes": {
+    "tiles": [
+      {
+        "id": "main",
+        "title": "Agention",
+        "icon": "inbox",
+        "wasm": "tile.wasm",
+        "world": "pitwall:tile@0.1.0",
+        "shortcut": "cmd-shift-u"
+      }
+    ],
+    "asks": true,
+    "badges": true,
+    "status": true,
+    "toolbar": {
+      "icon": "inbox",
+      "tooltip": "Agention",
+      "badge": true,
+      "action": {
+        "kind": "tile",
+        "tile": "main"
+      }
+    },
+    "setup": {
+      "view": "setup"
+    }
+  },
+  "settings": [
+    {
+      "key": "server",
+      "type": "url",
+      "label": "Server address"
+    },
+    {
+      "key": "apiKey",
+      "type": "secret",
+      "label": "Operator API key"
+    },
+    {
+      "key": "listen",
+      "type": "text",
+      "label": "Local listener",
+      "default": "127.0.0.1:8080"
+    }
+  ],
+  "permissions": {
+    "net": {
+      "reason": "To read threads and send your answers to your server",
+      "hosts": [
+        "{setting:server}"
+      ]
+    },
+    "agents.read": {
+      "reason": "To put questions and counts on the right agent"
+    },
+    "shortcut": {
+      "reason": "To open your inbox with ⌘⇧U"
+    },
+    "show.browser": {
+      "reason": "To open your server’s sign-in and API key pages in your browser"
+    },
+    "agents.env": {
+      "reason": "So the plugin in newly started agents finds this server and uses its own project and session identity",
+      "names": [
+        "AGENTION_URL",
+        "AGENTWORKS_AGENT",
+        "AGENTWORKS_SESSION"
+      ]
+    },
+    "programs": {
+      "reason": "To install and run the local Agention server and manage the agent plugins you choose; every exact command asks first",
+      "commands": [
+        {
+          "command": "claude",
+          "args": [
+            "plugin",
+            "list",
+            "--json"
+          ]
+        },
+        {
+          "command": "claude",
+          "args": [
+            "plugin",
+            "marketplace",
+            "remove",
+            "agention"
+          ]
+        },
+        {
+          "command": "claude",
+          "args": [
+            "plugin",
+            "marketplace",
+            "add",
+            "WayfarerLabs/agention#v0.8.0"
+          ]
+        },
+        {
+          "command": "claude",
+          "args": [
+            "plugin",
+            "install",
+            "agention@agention"
+          ]
+        },
+        {
+          "command": "claude",
+          "args": [
+            "plugin",
+            "uninstall",
+            "agention@agention"
+          ]
+        },
+        {
+          "command": "codex",
+          "args": [
+            "plugin",
+            "list",
+            "--json"
+          ]
+        },
+        {
+          "command": "codex",
+          "args": [
+            "plugin",
+            "marketplace",
+            "remove",
+            "agention"
+          ]
+        },
+        {
+          "command": "codex",
+          "args": [
+            "plugin",
+            "marketplace",
+            "add",
+            "WayfarerLabs/agention",
+            "--ref",
+            "v0.8.0"
+          ]
+        },
+        {
+          "command": "codex",
+          "args": [
+            "plugin",
+            "add",
+            "agention@agention"
+          ]
+        },
+        {
+          "command": "codex",
+          "args": [
+            "plugin",
+            "remove",
+            "agention@agention"
+          ]
+        },
+        {
+          "command": "node",
+          "args": [
+            "--version"
+          ]
+        },
+        {
+          "command": "node",
+          "args": [
+            "{data}/server/node_modules/@wayfarerlabs/agention/dist/agention.js",
+            "version"
+          ]
+        },
+        {
+          "command": "npm",
+          "args": [
+            "install",
+            "--prefix",
+            "{data}/server",
+            "--no-audit",
+            "--no-fund",
+            "@wayfarerlabs/agention@0.8.0"
+          ]
+        },
+        {
+          "command": "node",
+          "args": [
+            "{data}/server/node_modules/@wayfarerlabs/agention/dist/agention.js",
+            "serve",
+            "--data",
+            "{data}",
+            "--origin",
+            "{setting:server}",
+            "--listen",
+            "{setting:listen}"
+          ]
+        },
+        {
+          "command": "node",
+          "args": [
+            "{data}/server/node_modules/@wayfarerlabs/agention/dist/agention.js",
+            "passkey-link",
+            "--data",
+            "{data}",
+            "--origin",
+            "{setting:server}",
+            "--operator-name",
+            "operator"
+          ]
+        }
+      ]
+    }
+  },
+  "tagline": "Questions from every agent, answered in one place",
+  "categories": [
+    "monitoring"
+  ],
+  "homepage": "https://github.com/WayfarerLabs/agention",
+  "repository": "https://github.com/pitwalls/pitwall-agention",
+  "screenshots": [
+    {
+      "path": "screenshots/inbox.png",
+      "caption": "Threads and questions grouped by agent and session"
+    },
+    {
+      "path": "screenshots/setup.png",
+      "caption": "Connect a server with host-owned settings and a secure API key field"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+/target/
+/.tools/
+/release/
+/tile.wasm
+*.pwtile
+*.pwsig
+*.key

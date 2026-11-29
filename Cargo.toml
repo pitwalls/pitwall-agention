@@ -1,0 +1,42 @@
+[package]
+name = "agention"
+version = "3.0.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/pitwalls/pitwall-agention"
+publish = false
+
+[lib]
+# A WebAssembly component: `pitwall extension dev` (or `cargo build
+# --release --target wasm32-wasip2`) builds it, and Pitwall runs the copy
+# beside extension.json, tile.wasm.
+crate-type = ["cdylib"]
+
+[dependencies]
+# Public SDK; update its revision together with .pitwall-sdk-rev and the test harness.
+pitwall-extension = { git = "https://github.com/pitwalls/pitwall", rev = "8006f85652110e870242ddd1c13e97011c9f91d1" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+url = "2.5"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+# Runs the built tile.wasm in Pitwall's own tile runtime (tests/).
+pitwall-extension-test = { git = "https://github.com/pitwalls/pitwall", rev = "8006f85652110e870242ddd1c13e97011c9f91d1" }
+serde_json = "1"
+
+# Small and quick to load: Pitwall compiles the component on first start.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# A project of its own, even inside another Cargo workspace's folder.
+[workspace]
+
+# Keep Wasmtime fast enough for the harness's virtual-clock tests.
+[profile.dev.package."*"]
+opt-level = 2

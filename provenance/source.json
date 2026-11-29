@@ -1,0 +1,125 @@
+{
+  "originRepository": "https://github.com/pitwalls/pitwall",
+  "originCommit": "8006f85652110e870242ddd1c13e97011c9f91d1",
+  "originDirectory": "extensions/agention",
+  "sdkRepository": "https://github.com/pitwalls/pitwall",
+  "sdkRevision": "8006f85652110e870242ddd1c13e97011c9f91d1",
+  "minimumPitwall": "0.9.0",
+  "world": "pitwall:tile@0.1.0",
+  "migrationChanges": [
+    "public SDK and dev-only harness Git pins",
+    "standalone dependency graph fence, Cargo artifact discovery, CI and unsigned-package workflow",
+    "source-repository metadata and standalone instructions",
+    "local authoring skill snapshot and committed dependency lock"
+  ],
+  "originalFileSha256": {
+    ".gitignore": "9604d1e35f8586a6df66f320c432b2c363551d3c4fc2c4a2cec5eb70ba4505e6",
+    "AGENTS.md": "490c7dc6cd920d610ba60fc0706e196fadae51aaf39c011eb3b17d6950044188",
+    "CHANGELOG.md": "18470c927892e517c32661c65ab33e7540b947b725ac4d093c2e7cf4607916b3",
+    "Cargo.toml": "d463424d590b00d61e0672a71e9cd0f3f43bfae2c65c4b42a033a8e1c2e21e0e",
+    "LICENSE": "578fa2ea70acb2edeff0500522009a53e5bea6a4baaebfeba6874c4d45b4618a",
+    "README.md": "a892cb61ec3067fa7854f43f86e4d141849d68b23a5b2e79ad2ead6727c29d7c",
+    "extension.json": "5e48c784a97f4e90335016b294880c9277e76296a21647a3ed7d0225bb75144d",
+    "screenshots/inbox-dark.png": "90c409742b3e5c368d554fdff5faa749a700c435c48c87ac807f9951e787e7f4",
+    "screenshots/inbox-light.png": "f105a4a19b60c804f77f1fa78c0a89f6e0d94c5edcf50acc5b0a26722c4d5d13",
+    "screenshots/setup-dark.png": "97246fc36eb734160afc4bb4f241fd922367133b8fc2221beb44f1193bb23574",
+    "screenshots/setup-light.png": "2e331527274eccee8ba0eab846d08dc904822e3dc2009a68ce13b207d6d82017",
+    "scripts/check-deps.sh": "d0f857f74d0b49414e79e6983980a70a1c866aba510eaca7df7ee324383be81e",
+    "src/lib.rs": "4c10c70b836ef11eb6292bd4273ec71daf861d74383f5f118e69ad3c84fb2326",
+    "src/model.rs": "a59b35b20db44ec73ab6f6ce984a8168a5b05b3e1f5cad44e857f5859330b329",
+    "src/plugins.rs": "4edad728694aa3298e30edf6c518b52f4ac0bc7bd7bd9ee2565f3963ae36aca6",
+    "src/server.rs": "886f963b5912f7a50d7854a4949b69807e654dfd62a08e837782429187b03df0",
+    "src/setup.rs": "6b21b23a99e8e61e9ef8cd77056800bcf8316d85d3532878dfc7e9ca8e6c205f",
+    "test/README.md": "e3770c257b47393115566c16cc32cb146907cde5e1e84a36a1dcd7c9b5ada06e",
+    "test/app.json": "c989a70620bb47c263c588de0a8ce3fb2bc25df410eec81101c33df3ecae5771",
+    "tests/fake/mod.rs": "e12498e5499d19d387bb107797cfbd6ddf8dd1877409f157b07eef8313f30815",
+    "tests/plugins.rs": "778885d56dd1956ff66bbcb4d3cd06da15c3274fe547512e2fc4758ae86013e3",
+    "tests/server.rs": "20893f7b6d9cdb47515074eaf145f802ded566f10da1496bfec0dceb0d32ef0a",
+    "tests/setup.rs": "9ab255853780f14290dc635ff817bf57dacbcf7e77431a5578ab94ab12dcc18c",
+    "tests/tile.rs": "a219dc92506936d971574415925fe36cca03a5148fd19b8d63e019e3b3590ac0"
+  },
+  "localValidation": {
+    "platform": "Darwin",
+    "osVersion": "26.5",
+    "architecture": "arm64",
+    "testsPassed": 39,
+    "testsIgnored": 0,
+    "commands": [
+      [
+        "cargo",
+        "metadata",
+        "--format-version",
+        "1",
+        "--all-features"
+      ],
+      [
+        "python3",
+        "scripts/build-component.py"
+      ],
+      [
+        "cargo",
+        "test",
+        "--locked",
+        "--all-features",
+        "--",
+        "--test-threads=2"
+      ],
+      [
+        "cargo",
+        "clippy",
+        "--locked",
+        "--target",
+        "wasm32-wasip2",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      [
+        "cargo",
+        "clippy",
+        "--locked",
+        "--all-features",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      [
+        "python3",
+        "scripts/check-deps.py"
+      ],
+      [
+        "cargo",
+        "install",
+        "--locked",
+        "--offline",
+        "--debug",
+        "--git",
+        "https://github.com/pitwalls/pitwall",
+        "--rev",
+        "8006f85652110e870242ddd1c13e97011c9f91d1",
+        "pitwall-cli",
+        "--root",
+        "/tmp/pitwall-extension-split/tools-8006f856"
+      ],
+      [
+        "/tmp/pitwall-extension-split/tools-8006f856/bin/pitwall-cli",
+        "extension",
+        "check",
+        ".",
+        "--human"
+      ],
+      [
+        "/tmp/pitwall-extension-split/tools-8006f856/bin/pitwall-cli",
+        "extension",
+        "pack",
+        ".",
+        "--out",
+        "/tmp/pitwall-extension-split/staged-8006f856/pitwall-agention/release/agention-3.0.0.pwtile",
+        "--human"
+      ]
+    ],
+    "gitCache": "Exact public commit object seeded locally after independently verifying the GitHub release ref; not a clean-network download test."
+  },
+  "releaseStatus": "No remote created or published. No production signing. Select one canonical artifact per version before release/import; reproducibility is not asserted."
+}

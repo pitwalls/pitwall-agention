@@ -1,0 +1,36 @@
+name: Prepare unsigned release candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          grep -Eq '^[0-9a-f]{40}$' .pitwall-sdk-rev
+          test -f Cargo.lock
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.98.1'
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@v2
+      - run: python3 scripts/build-component.py
+      - run: cargo test --locked --all-features
+      - run: python3 scripts/check-deps.py
+      - run: cargo install --locked --debug --git https://github.com/pitwalls/pitwall --rev "$(cat .pitwall-sdk-rev)" pitwall-cli --root .tools
+      - name: Check and pack, offline and unsigned
+        run: |
+          .tools/bin/pitwall-cli extension check . --human
+          mkdir release
+          package=$(python3 -c 'import json; m=json.load(open("extension.json")); print(m["id"]+"-"+m["version"]+".pwtile")')
+          .tools/bin/pitwall-cli extension pack . --out "release/$package" --human
+          (cd release && sha256sum "$package" > SHA256SUMS)
+          git rev-parse HEAD > release/SOURCE_COMMIT
+          cp .pitwall-sdk-rev release/PITWALL_COMMIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-agention-${{ github.sha }}
+          path: release/

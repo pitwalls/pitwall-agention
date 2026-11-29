@@ -1,0 +1,544 @@
+{
+  "setup": true,
+  "settings": {
+    "server": "{url}"
+  },
+  "size": [
+    1040,
+    900
+  ],
+  "cases": [
+    {
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/operator",
+          "body": {
+            "versions": [
+              1
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/sessions",
+          "body": {
+            "agents": [
+              {
+                "agent": "builder",
+                "sessions": [
+                  {
+                    "session": "agent-one",
+                    "status": {
+                      "state": "working",
+                      "title": "Prepare release"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/threads",
+          "body": {
+            "threads": [
+              {
+                "agent": "builder",
+                "session": "agent-one",
+                "number": 7,
+                "title": "Release approval",
+                "last_seq": 3,
+                "unread": 1,
+                "open_asks": {
+                  "count": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/s/builder/agent-one/threads/7",
+          "body": {
+            "thread": {
+              "agent": "builder",
+              "session": "agent-one",
+              "number": 7,
+              "title": "Release approval",
+              "last_seq": 3,
+              "unread": 1,
+              "open_asks": {
+                "count": 1
+              }
+            },
+            "messages": [
+              {
+                "seq": 3,
+                "live": true,
+                "text": "The release is ready to review.",
+                "asks": [
+                  {
+                    "number": 2,
+                    "question": "Publish this release?",
+                    "suggestions": [
+                      {
+                        "label": "Publish",
+                        "description": "Make the release available"
+                      },
+                      {
+                        "label": "Wait",
+                        "description": "Keep it in review"
+                      }
+                    ],
+                    "multiple": false,
+                    "impact": "blocking",
+                    "open": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/wait",
+          "hold": true
+        }
+      ],
+      "name": "inbox",
+      "setup": false,
+      "tile": "main",
+      "size": [
+        1024,
+        640
+      ],
+      "steps": [
+        {
+          "see": [
+            "builder / agent-one",
+            "Release approval",
+            "Publish this release?"
+          ],
+          "shot": "inbox"
+        }
+      ]
+    },
+    {
+      "name": "unset",
+      "secrets": {},
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/operator",
+          "body": {
+            "versions": [
+              1
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "see": [
+            "Connect your inbox",
+            "Add an operator API key",
+            "Settings → API keys"
+          ],
+          "shot": "setup-unset",
+          "status": "signed out"
+        }
+      ]
+    },
+    {
+      "name": "saved",
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/operator",
+          "body": {
+            "versions": [
+              1
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/sessions",
+          "body": {
+            "agents": [
+              {
+                "agent": "builder",
+                "sessions": [
+                  {
+                    "session": "agent-one",
+                    "status": {
+                      "state": "working",
+                      "title": "Prepare release"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/threads",
+          "body": {
+            "threads": [
+              {
+                "agent": "builder",
+                "session": "agent-one",
+                "number": 7,
+                "title": "Release approval",
+                "last_seq": 3,
+                "unread": 1,
+                "open_asks": {
+                  "count": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/s/builder/agent-one/threads/7",
+          "body": {
+            "thread": {
+              "agent": "builder",
+              "session": "agent-one",
+              "number": 7,
+              "title": "Release approval",
+              "last_seq": 3,
+              "unread": 1,
+              "open_asks": {
+                "count": 1
+              }
+            },
+            "messages": [
+              {
+                "seq": 3,
+                "live": true,
+                "text": "The release is ready to review.",
+                "asks": [
+                  {
+                    "number": 2,
+                    "question": "Publish this release?",
+                    "suggestions": [
+                      {
+                        "label": "Publish",
+                        "description": "Make the release available"
+                      },
+                      {
+                        "label": "Wait",
+                        "description": "Keep it in review"
+                      }
+                    ],
+                    "multiple": false,
+                    "impact": "blocking",
+                    "open": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/wait",
+          "hold": true
+        }
+      ],
+      "steps": [
+        {
+          "see": [
+            "Your inbox is connected to this server.",
+            "Agent plugins"
+          ],
+          "shot": "setup-saved",
+          "status": "connected",
+          "agentEnv": {
+            "AGENTION_URL": "{url}",
+            "AGENTWORKS_AGENT": "{project}",
+            "AGENTWORKS_SESSION": "{agent_id}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "failing",
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/operator",
+          "body": {
+            "versions": [
+              1
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/sessions",
+          "status": 401,
+          "body": {
+            "error": {
+              "code": "unauthenticated",
+              "message": "API key refused"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/threads",
+          "status": 401,
+          "body": {
+            "error": {
+              "code": "unauthenticated",
+              "message": "API key refused"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "see": [
+            "Your API key is missing, expired or revoked."
+          ],
+          "shot": "setup-failing",
+          "status": "signed out"
+        }
+      ]
+    },
+    {
+      "name": "upgrade-from-2",
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/operator",
+          "body": {
+            "versions": [
+              1
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/sessions",
+          "body": {
+            "agents": [
+              {
+                "agent": "builder",
+                "sessions": [
+                  {
+                    "session": "agent-one",
+                    "status": {
+                      "state": "working",
+                      "title": "Prepare release"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/threads",
+          "body": {
+            "threads": [
+              {
+                "agent": "builder",
+                "session": "agent-one",
+                "number": 7,
+                "title": "Release approval",
+                "last_seq": 3,
+                "unread": 1,
+                "open_asks": {
+                  "count": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/s/builder/agent-one/threads/7",
+          "body": {
+            "thread": {
+              "agent": "builder",
+              "session": "agent-one",
+              "number": 7,
+              "title": "Release approval",
+              "last_seq": 3,
+              "unread": 1,
+              "open_asks": {
+                "count": 1
+              }
+            },
+            "messages": [
+              {
+                "seq": 3,
+                "live": true,
+                "text": "The release is ready to review.",
+                "asks": [
+                  {
+                    "number": 2,
+                    "question": "Publish this release?",
+                    "suggestions": [
+                      {
+                        "label": "Publish",
+                        "description": "Make the release available"
+                      },
+                      {
+                        "label": "Wait",
+                        "description": "Keep it in review"
+                      }
+                    ],
+                    "multiple": false,
+                    "impact": "blocking",
+                    "open": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/operator/v1/wait",
+          "hold": true
+        }
+      ],
+      "steps": [
+        {
+          "see": [
+            "Your inbox is connected to this server.",
+            "Agent plugins"
+          ],
+          "shot": "upgrade-connected",
+          "status": "connected"
+        }
+      ],
+      "upgrade_from": {
+        "manifest": {
+          "v": 2,
+          "id": "agention",
+          "name": "Agention",
+          "version": "2.0.0",
+          "pitwall": ">=0.8.0",
+          "icon": "inbox",
+          "description": "Your coding agents’ questions, replies and server setup in one inbox",
+          "license": "Apache-2.0",
+          "contributes": {
+            "tiles": [
+              {
+                "id": "main",
+                "title": "Agention",
+                "icon": "inbox",
+                "wasm": "tile.wasm",
+                "world": "pitwall:tile@0.1.0",
+                "shortcut": "cmd-shift-u"
+              }
+            ],
+            "asks": true,
+            "badges": true,
+            "status": true,
+            "toolbar": {
+              "icon": "inbox",
+              "tooltip": "Agention",
+              "badge": true,
+              "action": {
+                "kind": "tile",
+                "tile": "main"
+              }
+            }
+          },
+          "settings": [
+            {
+              "key": "server",
+              "type": "url",
+              "label": "Server address"
+            },
+            {
+              "key": "apiKey",
+              "type": "secret",
+              "label": "Operator API key"
+            },
+            {
+              "key": "listen",
+              "type": "text",
+              "label": "Local listener",
+              "default": "127.0.0.1:8080"
+            }
+          ],
+          "permissions": {
+            "net": {
+              "reason": "To read threads and send your answers to your server",
+              "hosts": [
+                "{setting:server}"
+              ]
+            },
+            "agents.read": {
+              "reason": "To put questions and counts on the right agent"
+            },
+            "shortcut": {
+              "reason": "To open your inbox with ⌘⇧U"
+            }
+          },
+          "tagline": "Questions from every agent, answered in one place",
+          "categories": [
+            "monitoring"
+          ],
+          "homepage": "https://github.com/WayfarerLabs/agention",
+          "repository": "https://github.com/pitwalls/pitwall",
+          "screenshots": [
+            {
+              "path": "screenshots/inbox.png",
+              "caption": "Threads and questions grouped by agent and session"
+            },
+            {
+              "path": "screenshots/setup.png",
+              "caption": "Connect a server with host-owned settings and a secure API key field"
+            }
+          ],
+          "service": {
+            "label": "Agention server",
+            "run": [
+              "fixture-agention-never-run",
+              "--data",
+              "{data}"
+            ],
+            "ready": {
+              "line": "fixture-ready"
+            }
+          }
+        },
+        "data": {
+          "state/queue.db": "fixture-agention-v2-queue\n",
+          "retained-note.txt": "keep this private extension data\n"
+        },
+        "permissions": [
+          "programs",
+          "agents.env",
+          "show.browser"
+        ],
+        "shot": "upgrade-review"
+      }
+    }
+  ]
+}
