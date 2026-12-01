@@ -23,6 +23,7 @@ pub struct State {
     pub legacy_server: bool,
     pub settled: bool,
     pub attachments: bool,
+    pub missing_attachment: bool,
     pub bridge_version: Option<String>,
     pub archived: bool,
     pub read: bool,
@@ -89,7 +90,7 @@ impl Operator {
             assert!(s.waits.is_empty(), "only one outstanding long poll");
             s.waits.push(reply); return;
         } else if path == format!("/api/t/{}",s.thread_id.unwrap_or(7)) {
-            json!({"thread":thread(&s),"messages":[{"seq":3,"live":true,"author":if s.operator_message {json!({"kind":"person","name":"Operator"})}else{json!({"kind":"session","agent":"builder","session":"agent-one"})},"answers":if s.operator_message&&s.answered{vec![json!({"ask":2,"ask_live":true,"ask_seq":1,"question":"Continue?","declined":true})]}else{vec![]},"authority":{"kind":"session","agent":"builder","session":"agent-one"},"method":"signed_request","created_at":"2026-01-01T00:00:00Z","text":"The release is ready to review.","attachments":if s.attachments {vec![json!({"name":"result.png","file":"aaaaaaaaaaaaaaaaaaaaaa","size":256,"type":"image/png"})]}else{vec![]},"asks":[{"number":2,"question":"Publish this release?","suggestions":[{"label":"Publish","description":"Make the release available"},{"label":"Wait","description":"Keep it in review"}],"multiple":false,"impact":"blocking","priority":"normal","open":!s.answered,"answer":if s.answered {answer(&s)} else {Value::Null}}]}],"participants":[{"actor":{"kind":"person","name":"Operator"},"role":"audience","read_through":if s.read {3}else{0}},{"actor":{"kind":"session","agent":"builder","session":"agent-one"},"role":"requester","read_through":3}],"marks":{},"files":{"count":0,"bytes":0},"pull_requests":{"links":[],"truncated":false},"branches":{"links":[],"truncated":false}})
+            json!({"thread":thread(&s),"messages":[{"seq":3,"live":true,"author":if s.operator_message {json!({"kind":"person","name":"Operator"})}else{json!({"kind":"session","agent":"builder","session":"agent-one"})},"answers":if s.operator_message&&s.answered{vec![json!({"ask":2,"ask_live":true,"ask_seq":1,"question":"Continue?","declined":true})]}else{vec![]},"authority":{"kind":"session","agent":"builder","session":"agent-one"},"method":"signed_request","created_at":"2026-01-01T00:00:00Z","text":"The release is ready to review.","attachments":attachments(&s),"asks":[{"number":2,"question":"Publish this release?","suggestions":[{"label":"Publish","description":"Make the release available"},{"label":"Wait","description":"Keep it in review"}],"multiple":false,"impact":"blocking","priority":"normal","open":!s.answered,"answer":if s.answered {answer(&s)} else {Value::Null}}]}],"participants":[{"actor":{"kind":"person","name":"Operator"},"role":"audience","read_through":if s.read {3}else{0}},{"actor":{"kind":"session","agent":"builder","session":"agent-one"},"role":"requester","read_through":3}],"marks":{},"files":{"count":0,"bytes":0},"pull_requests":{"links":[],"truncated":false},"branches":{"links":[],"truncated":false}})
         } else if path.ends_with("/messages") && req.method == "POST" {
             assert_eq!(body["seen_through"],3,"only acknowledge messages actually loaded");
             assert!(body["request_id"].as_str().is_some_and(|id| !id.is_empty()));
@@ -139,4 +140,11 @@ fn answer(s: &State) -> Value {
     let picks = sent["picks"].as_array().cloned().unwrap_or_default();
     let labels:Vec<_> = picks.into_iter().filter_map(|p| match p.as_u64() {Some(0)=>Some("Publish"),Some(1)=>Some("Wait"),_=>None}).collect();
     json!({"seq":4,"declined":sent["declined"].as_bool().unwrap_or(false),"labels":labels,"text":sent["text"]})
+}
+
+fn attachments(s:&State)->Vec<Value>{
+    if !s.attachments{return vec![];}
+    let mut file=json!({"name":"result.png","file":"aaaaaaaaaaaaaaaaaaaaaa","size":256,"type":"image/png"});
+    if s.missing_attachment{file["missing"]=json!(true);}
+    vec![file]
 }

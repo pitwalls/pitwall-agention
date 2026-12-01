@@ -67,3 +67,12 @@ fn replacing_a_person_message_keeps_files_and_live_answers_and_server_rejects_fo
         else {assert_eq!(s.writes[0]["replaces"],3);assert_eq!(s.writes[0]["attachments"],serde_json::json!([{"keep":"result.png"}]));assert_eq!(s.writes[0]["answers"],serde_json::json!([{"ask":2,"declined":true}]));}
     }
 }
+
+#[test]
+fn replacing_text_keeps_metadata_even_when_attachment_bytes_are_missing(){
+    let fake=Arc::new(Operator::default());{let mut s=fake.state.lock().unwrap();s.operator_message=true;s.attachments=true;s.missing_attachment=true;}
+    let mut tile=start(fake.clone());
+    assert!(tile.text_snapshot().contains("unavailable"));
+    tile.click_key("edit-message-3").type_into("compose-text","Keep the original file record.").click_key("send-compose").advance(Duration::from_secs(6));
+    assert_eq!(fake.state.lock().unwrap().writes[0]["attachments"],serde_json::json!([{"keep":"result.png"}]));
+}

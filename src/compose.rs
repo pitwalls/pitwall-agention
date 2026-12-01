@@ -152,7 +152,6 @@ impl Inbox {
                     json!(message
                         .attachments
                         .iter()
-                        .filter(|a| !a.missing)
                         .map(|a| json!({"keep":a.name}))
                         .collect::<Vec<_>>()),
                 );
