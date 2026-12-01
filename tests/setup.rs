@@ -16,7 +16,7 @@ fn unset_key_uses_host_fields_and_explains_where_and_which_scopes() {
     assert!(tile.find_text("threads:read, threads:write and sessions:read").is_some());
     assert!(tile.text_snapshot().contains("API key needed"));
     assert!(matches!(tile.status(), Some((ConnState::SignedOut, _))));
-    assert!(fake.state.lock().unwrap().requests.iter().all(|(_, url, _)| url.ends_with("/api/operator")));
+    assert!(fake.state.lock().unwrap().requests.iter().all(|(_, url, _)| url.ends_with("/api/attention")));
 }
 #[test]
 fn saved_key_connects_and_key_removal_clears_inbox_contributions() {
@@ -24,6 +24,7 @@ fn saved_key_connects_and_key_removal_clears_inbox_contributions() {
     let mut tile = configured(fake.clone()).secret("apiKey", "test-operator-key").setup();
     tile.wait_for_text("Your inbox is connected to this server.", Duration::from_secs(3));
     assert_eq!(tile.asks().len(), 1);
+    tile.click_key("edit-connection");
     tile.enter_secret("api-key-field", None);
     assert!(tile.text_snapshot().contains("API key needed"));
     assert!(tile.asks().is_empty());
@@ -48,10 +49,10 @@ fn invalid_key_discovery_failure_and_unsupported_versions_explain_the_problem() 
         let expected = match state {
             "unauthenticated" => "missing, expired or revoked",
             "missing_scope" => "needs threads:read",
-            "offline" => "Check the address",
-            _ => "Server needs an update",
+            "offline" => "Retrying shortly",
+            _ => "API version mismatch",
         };
-        assert!(snapshot.contains(expected), "{snapshot}");
+        assert!(snapshot.contains(expected), "state {state}, expected {expected}: {snapshot}");
     }
 }
 #[test]
@@ -73,7 +74,7 @@ fn old_authenticated_responses_are_discarded_after_key_removal() {
     fake.release_threads(); tile.settle();
     assert!(tile.asks().is_empty());
     assert!(matches!(tile.status(), Some((ConnState::SignedOut, _))));
-    assert!(!fake.state.lock().unwrap().requests.iter().any(|(_,url,_)|url.contains("/threads/7")));
+    assert!(!fake.state.lock().unwrap().requests.iter().any(|(_,url,_)|url.contains("/t/7")));
 }
 #[test]
 fn changing_server_ignores_old_responses_and_uses_the_new_host() {
@@ -85,8 +86,8 @@ fn changing_server_ignores_old_responses_and_uses_the_new_host() {
     tile.wait_for_text("Your inbox is connected to this server.", Duration::from_secs(3));
     assert_eq!(tile.asks().len(), 1);
     let state = fake.state.lock().unwrap();
-    assert!(state.requests.iter().any(|(_,url,_)|url.starts_with("https://second.example/") && url.contains("/threads/7")));
-    assert!(!state.requests.iter().any(|(_,url,_)|url.starts_with("https://operator.example/") && url.contains("/threads/7")));
+    assert!(state.requests.iter().any(|(_,url,_)|url.starts_with("https://second.example/") && url.contains("/t/7")));
+    assert!(!state.requests.iter().any(|(_,url,_)|url.starts_with("https://operator.example/") && url.contains("/t/7")));
 }
 #[test]
 fn open_server_uses_the_separate_browser_permission() {
@@ -98,4 +99,27 @@ fn open_server_uses_the_separate_browser_permission() {
     let mut allowed = configured(Arc::new(Operator::default())).grant("show.browser").setup();
     allowed.click_key("open-server");
     assert!(allowed.ui_requests().iter().any(|r| matches!(r, pitwall_extension_test::UiRequest::OpenBrowser { url } if url.as_str() == "https://operator.example/")));
+}
+#[test]
+fn setup_starts_with_connection_and_optional_admin_stays_collapsed() {
+    let fake = Arc::new(Operator::default());
+    let tile = configured(fake.clone()).setup();
+    assert!(tile.find_key("check-connection").is_some());
+    assert!(tile.find_key("setup-agents").is_some());
+    assert!(tile.find_key("setup-local").is_some());
+    assert!(tile.find_key("install-local").is_none());
+    assert!(tile.programs_run().is_empty());
+    assert!(fake.state.lock().unwrap().requests.is_empty());
+}
+#[test]
+fn legacy_server_is_actionable_and_never_retries_or_exposes_key() {
+    let fake = Arc::new(Operator::default());
+    fake.state.lock().unwrap().legacy_server = true;
+    let mut tile = configured(fake.clone()).secret("apiKey", "test-operator-key").setup();
+    assert!(tile.text_snapshot().contains("API version mismatch"));
+    assert!(tile.text_snapshot().contains("Agention 0.9.0"));
+    assert!(!tile.text_snapshot().contains("test-operator-key"));
+    let n = fake.state.lock().unwrap().requests.len();
+    tile.advance(Duration::from_secs(120));
+    assert_eq!(fake.state.lock().unwrap().requests.len(), n);
 }

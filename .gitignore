@@ -5,3 +5,5 @@
 *.pwtile
 *.pwsig
 *.key
+
+__pycache__/

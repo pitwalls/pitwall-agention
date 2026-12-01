@@ -1,7 +1,7 @@
 //! Provider plugins use their documented CLIs, with host approval per line.
 use super::*;
 
-const PIN: &str = "0.8.0";
+const PIN: &str = "0.9.0";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Provider { Claude, Codex }
 impl Provider {
@@ -25,8 +25,8 @@ impl Plugins {
         let args = match step {
             Step::Check => vec!["plugin", "list", "--json"],
             Step::Reset => vec!["plugin", "marketplace", "remove", "agention"],
-            Step::Marketplace if provider == Provider::Claude => vec!["plugin", "marketplace", "add", "WayfarerLabs/agention#v0.8.0"],
-            Step::Marketplace => vec!["plugin", "marketplace", "add", "WayfarerLabs/agention", "--ref", "v0.8.0"],
+            Step::Marketplace if provider == Provider::Claude => vec!["plugin", "marketplace", "add", "WayfarerLabs/agention#v0.9.0"],
+            Step::Marketplace => vec!["plugin", "marketplace", "add", "WayfarerLabs/agention", "--ref", "v0.9.0"],
             Step::Install if provider == Provider::Claude => vec!["plugin", "install", "agention@agention"],
             Step::Install => vec!["plugin", "add", "agention@agention"],
             Step::Remove if provider == Provider::Claude => vec!["plugin", "uninstall", "agention@agention"],
@@ -74,7 +74,7 @@ impl Plugins {
         }
     }
     pub(super) fn environment(&mut self) {
-        self.env = match agents::set_env(&[("AGENTION_URL", "{setting:server}"), ("AGENTWORKS_AGENT", "{project}"), ("AGENTWORKS_SESSION", "{agent_id}")]) {
+        self.env = match agents::set_env(&[("AGENTION_URL", "{setting:server}"), ("AGENTION_AGENT", "pitwall"), ("AGENTION_SESSION", "{agent_id}")]) {
             Ok(()) => None,
             Err(HostError::Denied) => Some("Allow agent environment variables in Permissions below so newly started agents can find this server.".into()),
             Err(_) => Some("Could not set the agent environment. Check Permissions and try again.".into()),
@@ -84,8 +84,8 @@ impl Plugins {
 impl Inbox {
     pub(super) fn render_plugins(&mut self, cx: &mut Cx<Self>) -> AnyElement {
         let mut section = v_flex().id("plugins").gap_2().child(divider()).child(text("Agent plugins").font_semibold())
-            .child(text("These controls manage the default Claude Code and Codex profiles. Named Pitwall accounts need their own plugin setup.").text_sm().text_color(Token::Text2))
-            .child(text("Install Agention 0.8.0 in the agent CLIs you use. Pitwall asks before each exact command. Replacing a marketplace also removes its installed plugins.").text_sm().text_color(Token::Text2));
+            .child(text("These controls manage the default Claude Code and Codex profiles. Named Pitwall profiles need their own plugin setup.").text_sm().text_color(Token::Text2))
+            .child(text("Install Agention 0.9.0 in the agent CLIs you use. Pitwall asks before each exact command. Replacing a marketplace also removes its installed plugins.").text_sm().text_color(Token::Text2));
         for provider in [Provider::Claude, Provider::Codex] {
             let row = self.plugins.row(provider);
             let busy = row.busy; let present = row.installed;
@@ -102,7 +102,7 @@ impl Inbox {
                 .child(button("Replace marketplace and install").id(format!("plugin-{}-replace", provider.key())).small().disabled(busy)
                     .on_click(cx.listener(move |t: &mut Inbox, _, cx| { t.plugins.run(provider, Step::Reset); cx.notify(); }))));
         }
-        section.child(text("New agents use this server, the project name and their own session ID. Existing agents keep their original environment; restart them after changing servers. Allow the extension for each project in Permissions.").text_sm().text_color(Token::Text2))
+        section.child(text("New agents use this server, the stable pitwall namespace and their own session ID. Existing agents keep their original environment; restart them after changing servers. Allow the extension for each project in Permissions.").text_sm().text_color(Token::Text2))
             .children(self.plugins.env.clone().into_iter().map(|message| banner(Tone::Warn, message))).into_any()
     }
 }

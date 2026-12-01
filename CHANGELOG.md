@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.0
+
+- Migrate to Agention 0.9.0 general API 10 and global thread IDs; preserve saved settings and key, with actionable guidance for older servers.
+- Simplify Setup to server, secure key and Connect; agent integration and local hosting are optional disclosures.
+- Show authors, read participants, completed answers, attachments and bridge warnings. Add unread, settled and archived filters, mark unread and settle with a reply.
+- Surface pending registrations in attention counts with native approve/reject/revoke and existing-history acknowledgement. Add native server search, saved views, tag management, project attachment transfer, and text/image preview behind optional tools.
+- Start threads in approved sessions and replace your own messages through the Undo queue, preserving attachments/live answers and server authorization. Document native coverage and web-only features explicitly.
+- Use valid stable agent identity variables while retaining local agent/project labels. Restart and registration approval remain explicit.
+- Remap compiler paths in portable builds and harness child builds.
+
 ## 3.0.0
 
 - Fresh public-SDK inbox with threads grouped by agent and session, suggested

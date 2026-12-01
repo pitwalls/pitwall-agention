@@ -1,8 +1,12 @@
-//! Fresh operator-v1 inbox, generated from the public list template.
+//! Agention general API v10 inbox, generated from the public list template.
 mod model;
 mod setup;
 mod plugins;
 mod server;
+mod advanced;
+mod attachments;
+mod compose;
+use compose::Compose;
 use setup::ServerState;
 use model::*;
 use model::Answer;
@@ -12,14 +16,25 @@ use std::{collections::BTreeMap, time::Duration};
 #[derive(Default)]
 struct Inbox {
     plugins: plugins::Plugins,
+    advanced: advanced::Advanced,
+    uploads: BTreeMap<ThreadKey,Vec<Upload>>,
+    compose: Compose,
     server: String,
     local_server: server::LocalServer,
     server_state: ServerState,
     setup_notice: Option<String>,
+    setup_local: bool,
+    setup_plugins: bool,
+    setup_connection: bool,
+    attention: Attention,
+    widths: BTreeMap<String, f32>,
     generation: u64,
     threads: Vec<Thread>,
+    search: String,
+    filter: String,
+    settle_reply: BTreeMap<ThreadKey, bool>,
     details: BTreeMap<ThreadKey, Detail>,
-    sessions: BTreeMap<(String, String), SessionStatus>,
+    sessions: BTreeMap<(String, String), Session>,
     selected: Option<ThreadKey>,
     drafts: BTreeMap<String, String>,
     picks: BTreeMap<String, Vec<u32>>,
@@ -50,7 +65,8 @@ impl Tile for Inbox {
         if matches!(event, Event::SettingsChanged(_) | Event::GrantsChanged(_)) { self.plugins.environment(); }
         if self.local_server_event(event, cx) { return; }
         match event {
-            Event::SettingsChanged(_) | Event::SecretChanged { .. } | Event::GrantsChanged(_) => self.restart(cx),
+            Event::SettingsChanged(_) | Event::SecretChanged { .. } | Event::GrantsChanged(_) => { self.restart(cx); cx.notify(); },
+            Event::Resize { view, width, .. } => { self.widths.insert(view.clone(), *width); cx.notify(); }
             Event::AgentsChanged => self.publish(),
             Event::AskAnswered(a) => {
                 let found = self.details.iter().find_map(|(k, d)| d.messages.iter().filter(|m| m.live).flat_map(|m| &m.asks).find(|q| q.open && k.ask_id(q.number) == a.id).map(|q| (k.clone(), q.number)));
@@ -65,15 +81,37 @@ impl Tile for Inbox {
     }
     fn render(&mut self, view: &str, cx: &mut Cx<Self>) -> impl IntoElement {
         if view == SETUP_VIEW { return self.render_setup(cx); }
-        let mut left = v_flex().id("threads").h_full().gap_1().p_2().overflow_y_scroll().w(px(250.0));
+        if self.server.is_empty() || self.signed_out || matches!(self.server_state, ServerState::Unsupported) {
+            return v_flex().size_full().p_3().gap_3()
+                .child(empty_state("Connect your inbox").text("Bring your agents’ questions and replies into Pitwall.").action("Set up Agention", cx.listener(|_, _, _| settings::open())))
+                .children(self.error.clone().into_iter().map(|error| banner(Tone::Warn, error))).into_any();
+        }
+        let narrow = self.widths.get(view).is_some_and(|w| *w < 700.);
+        let local = agents::list().unwrap_or_default();
+        let mut left = v_flex().id("threads").gap_1().p_2().overflow_y_scroll().when(narrow, |d| d.w_full().h(px(160.))).when(!narrow, |d| d.h_full().w(px(250.)));
         let mut group = None;
-        for thread in &self.threads {
+        let search = self.search.to_lowercase();
+        for thread in self.threads.iter().filter(|thread| {
+            let matches = format!("{} {} {}", thread.title, thread.key.agent, thread.key.session).to_lowercase().contains(&search);
+            matches && match self.filter.as_str() {
+                "asks" => !thread.archived && thread.open_asks.count > 0,
+                "unread" => !thread.archived && thread.unread > 0,
+                "settled" => !thread.archived && thread.settled_by.is_some(),
+                "archived" => thread.archived,
+                _ => !thread.archived,
+            }
+        }) {
             let key = thread.key.clone();
             let pair = (key.agent.clone(), key.session.clone());
             if group.as_ref() != Some(&pair) {
-                let state = self.sessions.get(&pair).map(|s| s.title.as_deref().unwrap_or(&s.state)).unwrap_or("");
-                left = left.child(text(format!("{} / {}", pair.0, pair.1)).font_semibold().pt_2())
+                let session = self.sessions.get(&pair);
+                let state = session.and_then(|s| s.status.as_ref()).map(|s| s.title.as_deref().unwrap_or(&s.state)).unwrap_or("");
+                let label = local.iter().find(|a| a.id == pair.1).map(|a| format!("{} · {}", a.name, a.project.rsplit(['/', '\\']).next().unwrap_or(&a.project))).unwrap_or_else(|| format!("{} / {}", pair.0, pair.1));
+                left = left.child(text(label).font_semibold().pt_2())
                     .child(text(state.to_string()).text_sm().text_color(Token::Text3));
+                if let Some(version) = session.and_then(|s| s.bridge_version.as_deref()).filter(|v| *v != "current") {
+                    left = left.child(text(if version == "too_new" { "Update the server to match this agent’s plugin." } else { "Update this agent’s Agention plugin to 0.9.0 and restart its session." }).text_sm().text_color(Token::Warn));
+                }
                 group = Some(pair);
             }
             let selected = self.selected.as_ref() == Some(&key);
@@ -84,18 +122,44 @@ impl Tile for Inbox {
                     cx.notify();
                 })));
         }
-        if self.threads.is_empty() { left = left.child(text("Your inbox is clear").text_color(Token::Text3).p_3()); }
-        let mut right = v_flex().id("thread").h_full().flex_1().gap_3().p_3().overflow_y_scroll();
+        if self.threads.iter().all(|thread| thread.archived) { left = left.child(text("Your inbox is clear").text_color(Token::Text3).p_3()); }
+        let mut right = v_flex().id("thread").w_full().flex_shrink_0().gap_3().p_3();
         if let Some(key) = self.selected.clone() {
             if let Some(detail) = self.details.get(&key).cloned() {
-                let read = key.clone(); let archive = key.clone();
-                right = right.child(h_flex().gap_2().child(text(detail.thread.title.clone()).font_semibold().flex_1())
+                let read = key.clone(); let unread = key.clone(); let archive = key.clone();
+                right = right.child(h_flex().flex_wrap().gap_2().child(text(detail.thread.title.clone()).font_semibold().flex_1())
                     .child(button("Mark read").small().id("mark-read").on_click(cx.listener(move |t: &mut Inbox, _, cx| t.mark(read.clone(), false, cx))))
-                    .child(button("Archive").small().id("archive").on_click(cx.listener(move |t: &mut Inbox, _, cx| t.mark(archive.clone(), true, cx)))));
+                    .child(button("Mark unread").small().id("mark-unread").on_click(cx.listener(move |t: &mut Inbox, _, cx| t.mark_unread(unread.clone(), cx))))
+                    .child(button(if detail.thread.archived { "Archived" } else { "Archive" }).small().id("archive").disabled(detail.thread.archived || detail.thread.open_asks.count > 0).tooltip("Answer or decline open questions before archiving.").on_click(cx.listener(move |t: &mut Inbox, _, cx| t.mark(archive.clone(), true, cx)))));
+                if detail.thread.settled_by.is_some() { right = right.child(badge("Settled").tone(Tone::Good)); }
+                for participant in &detail.participants { right = right.child(text(format!("{} · {} · read through #{}", participant.actor.label(), participant.role, participant.read_through)).text_sm().text_color(Token::Text3)); }
                 for message in detail.messages.into_iter().filter(|m| m.live) {
+                    right = right.child(text(format!("{}{}", message.author.label(), message.method.as_ref().map(|m| format!(" · {m}")).unwrap_or_default())).text_sm().text_color(Token::Text3));
+                    if message.author.kind=="person" {
+                        let edit_key=key.clone();let edit_message=message.clone();
+                        right=right.child(button("Edit").id(format!("edit-message-{}",message.seq)).small().tooltip("Only a message's author can save a replacement; the server verifies your key.").on_click(cx.listener(move|t:&mut Inbox,_,cx|t.edit_message(edit_key.clone(),edit_message.clone(),cx))));
+                    }
+                    if message.settles { right = right.child(badge("Settled this thread").tone(Tone::Good)); }
+                    for answer in &message.answers {
+                        let body = if answer.declined { "Declined".into() } else { [answer.labels.join(", "), answer.text.clone().unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ") };
+                        right = right.child(text(format!("{}: {body}", answer.question)).text_sm().text_color(Token::Text2));
+                    }
+                    for attachment in &message.attachments {
+                        let label = format!("{} · {} bytes · {}{}", attachment.name, attachment.size, attachment.mime, if attachment.missing { " · unavailable" } else { "" });
+                        let url = format!("{}/t/{}", self.server, key.number);
+                        let preview_key=key.clone();let save_key=key.clone();let preview_name=attachment.name.clone();let save_name=attachment.name.clone();let preview_view=view.to_string();let save_view=view.to_string();let seq=message.seq;
+                        right = right.child(h_flex().flex_wrap().gap_2().child(button(label).small().disabled(attachment.missing).on_click(cx.listener(move |t: &mut Inbox, _, cx| { t.open_browser(url.clone()); cx.notify(); })))
+                            .child(button("Preview").id(format!("preview-file-{seq}-{}",attachment.name)).small().disabled(attachment.missing).on_click(cx.listener(move|t:&mut Inbox,_,cx|t.fetch_attachment(preview_view.clone(),preview_key.clone(),seq,preview_name.clone(),false,cx))))
+                            .child(button("Save to project").id(format!("save-file-{seq}-{}",attachment.name)).small().disabled(attachment.missing).on_click(cx.listener(move|t:&mut Inbox,_,cx|t.fetch_attachment(save_view.clone(),save_key.clone(),seq,save_name.clone(),true,cx)))));
+                    }
                     if !message.text.is_empty() { right = right.child(markdown(message.text)); }
                     if !message.detail.is_empty() { right = right.child(disclosure("Details", false).child(markdown(message.detail))); }
-                    for ask in message.asks.into_iter().filter(|q| q.open) {
+                    for ask in message.asks {
+                        if !ask.open {
+                            let result = ask.answer.map(|a| if a.declined { "Declined".into() } else { [a.labels.join(", "), a.text.unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ") }).or_else(|| ask.withdrawal.map(|w| format!("Withdrawn: {}", w.reason))).unwrap_or_else(|| "Closed".into());
+                            right = right.child(text(format!("{} — {result}", ask.question)).text_sm().text_color(Token::Text2));
+                            continue;
+                        }
                         let id = key.ask_id(ask.number);
                         let held = self.pending_ask(&id);
                         let mut card = v_flex().id(format!("ask-{}", ask.number)).gap_2().p_3().bg(Token::Surface2).rounded_md()
@@ -125,15 +189,26 @@ impl Tile for Inbox {
                     }
                 }
                 let id = format!("{}:reply", key.id()); let draft_id = id.clone(); let reply_key = key.clone();
-                right = right.child(input("reply").multiline().rows(3).placeholder("Reply to this thread").value(self.drafts.get(&id).cloned().unwrap_or_default())
+                let settle_key = key.clone();
+                right = right.child(disclosure("Attachments", false).child(self.render_files(view, &key, cx)));
+                right = right.child(checkbox("Settle with this reply").id("settle-reply").checked(self.settle_reply.get(&key).copied().unwrap_or(false)).disabled(detail.thread.open_asks.count > 0)
+                    .on_change(cx.listener(move |t: &mut Inbox, on: &bool, cx| { t.settle_reply.insert(settle_key.clone(), *on); cx.notify(); })))
+                    .child(input("reply").multiline().rows(3).placeholder("Reply to this thread").value(self.drafts.get(&id).cloned().unwrap_or_default())
                     .on_change(cx.listener(move |t: &mut Inbox, v: &str, cx| { t.drafts.insert(draft_id.clone(), v.to_string()); cx.notify(); })))
                     .child(button("Send reply").id("send-reply").disabled(self.drafts.get(&id).is_none_or(|s| s.trim().is_empty())).on_click(cx.listener(move |t: &mut Inbox, _, cx| t.hold_reply(reply_key.clone(), cx))));
             } else { right = right.child(spinner()); }
         } else { right = right.child(empty_state("Choose a thread").text("Questions and replies from your agents appear here.")); }
-        let mut body = v_flex().size_full().child(h_flex().gap_2().p_2().border_b_1().border_color(Token::Line)
-            .child(text("Agention").font_semibold().flex_1())
+        let right=v_flex().when(!narrow,|d|d.h_full()).min_w(px(0.)).min_h(px(0.)).flex_1().overflow_y_scroll().child(right);
+        let mut body = v_flex().size_full().child(h_flex().flex_wrap().gap_2().p_2().border_b_1().border_color(Token::Line)
+            .child(text(format!("Agention · {} unread", self.attention.unread_threads)).font_semibold().flex_1())
+            .child(button("New thread").id("new-thread").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.compose=Compose::default();t.compose.open=true;t.compose.target=t.selected.as_ref().map(|k|(k.agent.clone(),k.session.clone())).or_else(||t.sessions.keys().next().cloned());cx.notify();})))
+            .child(button("Open Agention").id("open-full-inbox").small().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.open_browser(t.server.clone()); cx.notify(); })))
             .child(button("Set up").small().on_click(cx.listener(|_: &mut Inbox, _, _| settings::open()))))
             .child(self.sending.view(cx, sending, |t, pending, cx| { t.restore_draft(&pending); t.publish(); cx.notify(); }));
+        if self.attention.pending_registrations > 0 || self.attention.refused_bridges > 0 {
+            body = body.child(button(format!("{} agent connections need approval · {} plugins need updating", self.attention.pending_registrations, self.attention.refused_bridges)).id("agent-attention").small().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.open_browser(format!("{}/sessions", t.server)); cx.notify(); })));
+        }
+        if let Some(notice) = &self.setup_notice { body = body.child(banner(Tone::Warn, notice.clone())); }
         if let Some(error) = &self.error {
             body = body.child(banner(if self.signed_out { Tone::Warn } else { Tone::Bad }, error.clone()));
         }
@@ -141,13 +216,18 @@ impl Tile for Inbox {
             body = body.child(banner(Tone::Warn, "Your message was not confirmed. Retry keeps its original request ID.").id("failed-sends")
                 .action("Retry", cx.listener(|t: &mut Inbox, _, cx| { let failed = std::mem::take(&mut t.failed); for p in failed { t.post(p, cx); } })));
         }
-        body.child(h_flex().items_start().flex_1().child(left).child(vertical_divider()).child(right)).into_any()
+        body = body.child(h_flex().gap_2().px_2().pb_2()
+            .child(search_field("search").placeholder("Filter titles or agents").value(self.search.clone()).flex_1().min_w(px(0.)).on_change(cx.listener(|t: &mut Inbox, value: &str, cx| { t.search = value.to_string(); cx.notify(); })))
+            .child(select("inbox-filter", [choice("inbox", "Inbox"), choice("asks", "Needs answer"), choice("unread", "Unread"), choice("settled", "Settled"), choice("archived", "Archived")]).selected(if self.filter.is_empty() { "inbox" } else { &self.filter }).w(px(145.)).on_select(cx.listener(|t: &mut Inbox, value: &str, cx| { t.filter = value.to_string(); cx.notify(); }))));
+        body = body.child(self.render_compose(cx)).child(self.render_advanced(cx));
+        if narrow { body.child(v_flex().flex_1().min_h(px(0.)).child(left).child(divider()).child(right)).into_any() }
+        else { body.child(h_flex().items_start().flex_1().min_h(px(0.)).child(left).child(vertical_divider()).child(right)).into_any() }
     }
 }
 
 impl Inbox {
     fn request(&self, path: &str) -> net::Request {
-        net::Request::get(format!("{}{path}", self.server)).bearer("apiKey").header("Accept", "application/json")
+        net::Request::get(format!("{}{path}", self.server)).bearer("apiKey").header("Accept", "application/json").header("Agention-API", "10")
     }
     fn restart(&mut self, cx: &mut Cx<Self>) {
         self.generation += 1;
@@ -158,22 +238,33 @@ impl Inbox {
         if let Some(p) = self.poll.take() { cx.cancel_fetch(p); }
         if let Some(t) = self.retry.take() { cx.cancel(t); }
         self.server = settings::text("server").unwrap_or_default().trim_end_matches('/').to_string();
-        self.threads.clear(); self.details.clear(); self.sessions.clear(); self.since = None;
+        self.threads.clear(); self.details.clear(); self.sessions.clear(); self.since = None; self.attention = Attention::default();
+        self.clear_preview();
+        self.advanced = advanced::Advanced::default(); self.uploads.clear(); self.compose=Compose::default();
         self.setup_notice = None;
         self.refreshing = false; self.refresh_again = false; self.signed_out = false; self.error = None; self.backoff = 1;
         if self.server.is_empty() { self.server_state = ServerState::Unset; self.error = Some("Set your server address in Setup.".into()); status::set(status::State::Error, self.error.as_deref().unwrap_or_default()); self.publish(); return; }
         self.server_state = ServerState::Checking;
         status::set(status::State::Connecting, "Checking your server");
-        self.discover(cx);
+        if settings::secret_set("apiKey") { self.discover(cx); }
+        else { self.server_state = ServerState::Available; self.problem("Add an operator API key with threads:read, threads:write and sessions:read.", true); }
+    }
+    fn load_attention(&mut self, cx: &mut Cx<Self>) {
+        let generation = self.generation;
+        let _ = cx.fetch(self.request("/api/attention"), move |t, r, cx| {
+            if generation != t.generation { return; }
+            if let Some(response) = t.response(r, cx) { if let Ok(attention) = response.json::<Attention>() { t.attention = attention; t.publish(); } }
+            cx.notify();
+        });
     }
     fn load_sessions(&mut self, cursor: Option<String>, cx: &mut Cx<Self>) {
         let generation = self.generation;
-        let path = format!("/api/operator/v1/sessions{}", cursor.map(|c| format!("?cursor={}", encode(&c))).unwrap_or_default());
+        let path = format!("/api/sessions{}", cursor.map(|c| format!("?cursor={}", encode(&c))).unwrap_or_default());
         let _ = cx.fetch(self.request(&path), move |t, r, cx| {
             if generation != t.generation { return; }
             let Some(response) = t.response(r, cx) else { cx.notify(); return; };
             if let Ok(page) = response.json::<Sessions>() {
-                for a in page.agents { for s in a.sessions { if let Some(status) = s.status { t.sessions.insert((a.agent.clone(), s.session), status); } } }
+                for a in page.agents { for s in a.sessions { t.sessions.insert((a.agent.clone(), s.session.clone()), s); } }
                 if let Some(next) = page.next { t.load_sessions(Some(next), cx); }
                 cx.notify();
             }
@@ -188,19 +279,21 @@ impl Inbox {
     }
     fn list_page(&mut self, cursor: Option<String>, mut all: Vec<Thread>, cx: &mut Cx<Self>) {
         let generation = self.generation;
-        let path = format!("/api/operator/v1/threads?group=agent&limit=100{}", cursor.map(|c| format!("&cursor={}", encode(&c))).unwrap_or_default());
+        let path = format!("/api/threads?limit=100{}{}", self.advanced_query(), cursor.map(|c| format!("&cursor={}", encode(&c))).unwrap_or_default());
         let result = cx.fetch(self.request(&path), move |t, r, cx| {
             if generation != t.generation { return; }
+            if r.as_ref().is_ok_and(|r|r.status==400&&serde_json::from_slice::<serde_json::Value>(&r.body).ok().is_some_and(|v|v["error"]["code"]=="invalid_input")) && !t.advanced.query.is_empty() {
+                t.refreshing=false;t.advanced.notice=Some("These filters were refused. Check their values, apply a saved view, or clear filters. Your previous list is kept.".into());cx.notify();return;
+            }
             let Some(r) = t.response(r, cx) else { t.refreshing = false; cx.notify(); return; };
             match r.json::<ThreadPage>() {
                 Ok(page) => {
                     all.extend(page.threads);
                     if let Some(next) = page.next { t.list_page(Some(next), all, cx); return; }
-                    all.sort_by(|a,b| a.key.cmp(&b.key));
                     t.threads = all;
                     t.details.retain(|k, _| t.threads.iter().any(|th| &th.key == k));
                     if t.selected.as_ref().is_none_or(|k| !t.threads.iter().any(|th| &th.key == k)) { t.selected = t.threads.first().map(|th| th.key.clone()); }
-                    let mut keys: Vec<ThreadKey> = t.threads.iter().filter(|th| th.open_asks.count > 0 || t.selected.as_ref() == Some(&th.key)).map(|th| th.key.clone()).collect();
+                    let mut keys: Vec<ThreadKey> = t.threads.iter().filter(|th| (!th.archived && th.open_asks.count > 0) || t.selected.as_ref() == Some(&th.key)).map(|th| th.key.clone()).collect();
                     keys.reverse(); t.load_next(keys, cx); t.publish(); cx.notify();
                 }
                 Err(_) => { t.refreshing = false; t.problem("The server returned an unreadable thread list.", false); t.schedule(cx, None); }
@@ -244,7 +337,7 @@ impl Inbox {
     fn start_poll(&mut self, cx: &mut Cx<Self>) {
         if self.poll.is_some() || self.retry.is_some() || self.signed_out { return; }
         let generation = self.generation;
-        let path = format!("/api/operator/v1/wait?wait=25&limit=100{}", self.since.as_ref().map(|s| format!("&since={}", encode(s))).unwrap_or_default());
+        let path = format!("/api/wait?wait=25&limit=100{}", self.since.as_ref().map(|s| format!("&since={}", encode(s))).unwrap_or_default());
         match cx.fetch(self.request(&path).timeout(Duration::from_secs(30)), move |t, r, cx| {
             if generation != t.generation { return; }
             t.poll = None;
@@ -252,6 +345,7 @@ impl Inbox {
             match r.json::<WaitPage>() {
                 Ok(page) => {
                     t.since = Some(page.since); t.backoff = 1;
+                    t.load_attention(cx);
                     if !page.threads.is_empty() { t.refresh(cx); }
                     // A minimum delay also prevents a broken server returning instantly from spinning.
                     t.schedule(cx, Some(1));
@@ -272,12 +366,19 @@ impl Inbox {
     fn response(&mut self, r: Result<net::Response, net::Error>, cx: &mut Cx<Self>) -> Option<net::Response> {
         if self.signed_out { return None; }
         match r {
+            Ok(r) if r.header("Agention-API").and_then(|v| v.parse::<u64>().ok()).is_none_or(|v| v < 10) || (r.status == 400 && serde_json::from_slice::<serde_json::Value>(&r.body).ok().is_some_and(|v| v["error"]["code"] == "unsupported_version")) => {
+                self.server_state = ServerState::Unsupported;
+                self.cancel_queued(cx);
+                if let Some(p) = self.poll.take() { cx.cancel_fetch(p); }
+                if let Some(timer) = self.retry.take() { cx.cancel(timer); }
+                self.problem("This server and extension need matching API versions. Use Agention 0.9.0 with general API 10, and update the agent plugins too.", true); None
+            }
             Ok(r) if r.ok() => { self.error = None; status::set(status::State::Ready, "Connected"); Some(r) }
             Ok(r) if r.status == 401 || r.status == 404 => {
                 self.cancel_queued(cx);
                 if let Some(p) = self.poll.take() { cx.cancel_fetch(p); }
                 if let Some(timer) = self.retry.take() { cx.cancel(timer); }
-                self.problem(if r.status == 401 { "Your API key is missing, expired or revoked. Replace it in Setup." } else { "The API key needs threads:read, threads:write and sessions:read, or the server does not support operator v1." }, true); None
+                self.problem(if r.status == 401 { "Your API key is missing, expired or revoked. Replace it in Setup." } else { "The API key needs threads:read, threads:write and sessions:read, and this server must support Agention general API 10." }, true); None
             }
             Ok(r) => { let delay = r.header("Retry-After").and_then(|s| s.parse().ok()); self.problem(if r.status == 429 { "The server is busy. Updates will resume after its rate limit." } else { "The server could not complete the request. Retrying shortly." }, false); self.schedule(cx, delay); None }
             Err(_) => { self.problem("Could not connect. Check your server, API key and network permission.", false); self.schedule(cx, None); None }
@@ -286,7 +387,7 @@ impl Inbox {
     fn problem(&mut self, message: &str, signed_out: bool) {
         self.error = Some(message.into()); self.signed_out = signed_out;
         status::set(if signed_out { status::State::SignedOut } else { status::State::Error }, message);
-        if signed_out { self.threads.clear(); self.details.clear(); self.publish(); }
+        if signed_out { self.clear_preview(); self.attention = Attention::default(); self.threads.clear(); self.details.clear(); self.publish(); }
     }
     fn seen(&self, key: &ThreadKey) -> u64 { self.details.get(key).and_then(|d| d.messages.iter().map(|m| m.seq).max()).unwrap_or(0) }
     fn pending_ask(&self, id: &str) -> bool {
@@ -299,7 +400,7 @@ impl Inbox {
         }
         let id = key.ask_id(answer.ask);
         if self.pending_ask(&id) { return; }
-        let pending = Pending { write: Write { request_id: uuid::Uuid::new_v4().to_string(), seen_through: self.seen(&key), answers: vec![answer], text: None }, key, ask_id: Some(id) };
+        let pending = Pending { write: Write { request_id: uuid::Uuid::new_v4().to_string(), extra: BTreeMap::new(), attachments: vec![], seen_through: self.seen(&key), answers: vec![answer], text: None, settles: false }, key, ask_id: Some(id), start:false };
         self.sending.hold(pending, "Your answer", cx, sending, Inbox::post); self.publish();
     }
     fn hold_reply(&mut self, key: ThreadKey, cx: &mut Cx<Self>) {
@@ -307,7 +408,7 @@ impl Inbox {
         let Some(text) = self.drafts.get(&id).filter(|s| !s.trim().is_empty()).cloned() else { return; };
         if text.chars().count() > 1000 { ui::toast("Keep your reply within 1,000 characters.", Tone::Warn); return; }
         self.drafts.remove(&id);
-        let pending = Pending { write: Write { request_id: uuid::Uuid::new_v4().to_string(), seen_through: self.seen(&key), answers: vec![], text: Some(text) }, key, ask_id: None };
+        let pending = Pending { write: Write { request_id: uuid::Uuid::new_v4().to_string(), extra: BTreeMap::new(), attachments: self.uploads.remove(&key).unwrap_or_default().into_iter().map(|u|UploadRef{upload:u.upload}).collect(), seen_through: self.seen(&key), answers: vec![], text: Some(text), settles: self.settle_reply.remove(&key).unwrap_or(false) }, key, ask_id: None, start:false };
         self.sending.hold(pending, "Your reply", cx, sending, Inbox::post);
     }
     fn cancel_queued(&mut self, cx: &mut Cx<Self>) {
@@ -317,6 +418,9 @@ impl Inbox {
         }
     }
     fn restore_draft(&mut self, p: &Pending) {
+        if self.restore_compose(p){return;}
+        for u in &p.write.attachments { self.uploads.entry(p.key.clone()).or_default().push(Upload{upload:u.upload.clone(),name:"Restored attachment".into()}); }
+        if p.write.settles { self.settle_reply.insert(p.key.clone(), true); }
         if let Some(text) = &p.write.text {
             let draft = self.drafts.entry(format!("{}:reply", p.key.id())).or_default();
             if draft.is_empty() { *draft = text.clone(); }
@@ -325,18 +429,24 @@ impl Inbox {
     }
     fn post(&mut self, pending: Pending, cx: &mut Cx<Self>) {
         let generation = self.generation;
-        let req = net::Request::post(format!("{}{}/messages", self.server, pending.key.path())).bearer("apiKey").json(&pending.write);
+        let mut body=serde_json::to_value(&pending.write).unwrap_or_default();
+        let path=if pending.start{if let Some(fields)=body.as_object_mut(){fields.remove("seen_through");}format!("/api/s/{}/{}/threads",pending.key.agent,pending.key.session)}else{format!("{}/messages",pending.key.path())};
+        let req = net::Request::post(format!("{}{path}", self.server)).bearer("apiKey").header("Agention-API", "10").json(&body);
         let backup = pending.clone();
         self.posting.insert(pending.write.request_id.clone(), pending.clone());
         if cx.fetch(req, move |t, r, cx| {
             if generation != t.generation { return; }
             t.posting.remove(&pending.write.request_id);
-            if r.as_ref().is_ok_and(|r| matches!(r.status, 400 | 409)) {
+            if pending.write.extra.contains_key("replaces")&&r.as_ref().is_ok_and(|r|matches!(r.status,403|404)) {
+                t.restore_draft(&pending);t.setup_notice=Some("The server refused this replacement. Only the message's author can edit it, and your key needs threads:write. The draft is kept.".into());cx.notify();return;
+            }
+            if r.as_ref().is_ok_and(|r| matches!(r.status, 400 | 409) && !serde_json::from_slice::<serde_json::Value>(&r.body).ok().is_some_and(|v| v["error"]["code"] == "unsupported_version")) {
                 t.restore_draft(&pending); t.refresh(cx);
                 ui::toast("The thread changed or the message was refused. Review it before sending again.", Tone::Warn);
                 t.publish(); cx.notify(); return;
             }
-            if t.response(r, cx).is_some() {
+            if let Some(response)=t.response(r, cx) {
+                if pending.start {if let Some(id)=response.json::<serde_json::Value>().ok().and_then(|v|v["thread_id"].as_u64()){t.selected=Some(ThreadKey{agent:pending.key.agent.clone(),session:pending.key.session.clone(),number:id});}}
                 if let Some(id) = &pending.ask_id { t.drafts.remove(id); t.picks.remove(id); }
                 t.refresh(cx);
             } else { t.failed.push(pending); }
@@ -346,16 +456,24 @@ impl Inbox {
     fn mark(&mut self, key: ThreadKey, archive: bool, cx: &mut Cx<Self>) {
         let generation = self.generation;
         let path = format!("{}{}/{}", self.server, key.path(), if archive { "archive" } else { "read" });
-        let _ = cx.fetch(net::Request::post(path).bearer("apiKey").json(&serde_json::json!({"through":self.seen(&key)})), move |t, r, cx| {
+        let _ = cx.fetch(net::Request::post(path).bearer("apiKey").header("Agention-API", "10").json(&serde_json::json!({"through":self.seen(&key)})), move |t, r, cx| {
             if generation != t.generation { return; }
             if t.response(r, cx).is_some() { t.refresh(cx); }
             cx.notify();
         });
     }
+    fn mark_unread(&mut self, key: ThreadKey, cx: &mut Cx<Self>) {
+        let generation = self.generation;
+        let from = self.details.get(&key).and_then(|d| d.messages.iter().filter(|m| m.live).map(|m| m.seq).min()).unwrap_or(1).max(1);
+        let request = net::Request::post(format!("{}{}/unread", self.server, key.path())).bearer("apiKey").header("Agention-API", "10").json(&serde_json::json!({"from":from}));
+        let _ = cx.fetch(request, move |t, r, cx| { if generation != t.generation { return; }
+            if t.response(r, cx).is_some() { t.refresh(cx); } cx.notify(); });
+    }
     fn publish(&self) {
         let local = agents::list().unwrap_or_default();
         let mut open = Vec::new(); let mut counts: BTreeMap<String,u32> = BTreeMap::new();
         for (key, d) in &self.details {
+            if d.thread.archived { continue; }
             // Sessions are stable Pitwall agent IDs; display names need not be unique.
             let agent = local.iter().find(|a| a.id == key.session).map(|a| a.id.clone());
             for q in d.messages.iter().filter(|m| m.live).flat_map(|m| &m.asks).filter(|q| q.open) {
@@ -371,7 +489,8 @@ impl Inbox {
         }
         let _ = asks::set(&open.into_iter().take(50).collect::<Vec<_>>());
         let _ = badges::set(&counts.into_iter().map(|(id,n)| badges::Badge::count(badges::Row::Agent(id),n).tone(Tone::Warn).open("main")).collect::<Vec<_>>());
-        let count = self.threads.iter().map(|t| t.open_asks.count).sum();
+        let count: u32 = self.threads.iter().filter(|t| !t.archived).map(|t| t.open_asks.count).sum();
+        let count = count.saturating_add(self.attention.pending_registrations).saturating_add(self.attention.refused_bridges);
         toolbar::set_badge(toolbar::Badge::Count(count), toolbar::Tone::Attention);
     }
 }
