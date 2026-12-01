@@ -246,7 +246,7 @@ impl Inbox {
         self.advanced = advanced::Advanced::default(); self.uploads.clear(); self.compose=Compose::default(); self.management=management::Management::default();
         self.setup_notice = None;
         self.refreshing = false; self.refresh_again = false; self.signed_out = false; self.error = None; self.backoff = 1;
-        if self.server.is_empty() { self.server_state = ServerState::Unset; self.error = Some("Set your server address in Setup.".into()); status::set(status::State::Error, self.error.as_deref().unwrap_or_default()); self.publish(); return; }
+        if self.server.is_empty() { self.server_state = ServerState::Unset; self.error = Some("Set your server address in Setup.".into()); status::set(status::State::SignedOut, "Set up Agention"); self.publish(); return; }
         self.server_state = ServerState::Checking;
         status::set(status::State::Connecting, "Checking your server");
         if settings::secret_set("apiKey") { self.discover(cx); }

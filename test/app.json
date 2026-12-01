@@ -150,8 +150,8 @@
         {
           "see": [
             "One inbox for your agents",
-            "Set up on this computer",
-            "Use an existing server"
+            "Choose a connection",
+            "The server is included in this extension."
           ],
           "shot": "setup-first-install"
         }
@@ -178,8 +178,7 @@
         {
           "see": [
             "Connect your inbox",
-            "Key scopes: threads:read, threads:write and sessions:read.",
-            "Add an API key to connect."
+            "Key scopes: threads:read, threads:write and sessions:read."
           ],
           "shot": "setup-unset",
           "status": "signed out"
@@ -370,7 +369,8 @@
       "steps": [
         {
           "see": [
-            "Your API key is missing, expired or revoked."
+            "Connect your inbox",
+            "Key scopes: threads:read, threads:write and sessions:read."
           ],
           "shot": "setup-failing",
           "status": "signed out"
@@ -742,7 +742,7 @@
           ]
         },
         {
-          "click": "5/advanced-tools",
+          "click": "4/advanced-tools",
           "see": [
             "Search messages and filter on the server"
           ],

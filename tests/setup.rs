@@ -109,6 +109,7 @@ fn first_setup_has_one_local_primary_and_no_forms_or_optional_controls() {
     assert!(tile.find_key("setup-existing").is_some());
     for key in ["api-key-field","server-field","setup-agents","start-local"] {assert!(tile.find_key(key).is_none(),"{key}");}
     assert!(tile.programs_run().is_empty());
+    assert!(matches!(tile.status(),Some((ConnState::SignedOut,_))));
 }
 #[test]
 fn legacy_server_is_actionable_and_never_retries_or_exposes_key() {

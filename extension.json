@@ -226,7 +226,7 @@
     },
     {
       "path": "screenshots/setup.png",
-      "caption": "Connect a server with host-owned settings and a secure API key field"
+      "caption": "Choose the included local server or connect an existing server"
     },
     {
       "path": "screenshots/tools.png",
