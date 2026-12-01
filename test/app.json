@@ -15,16 +15,19 @@
       "server": [
         {
           "method": "GET",
-          "path": "/api/operator",
+          "path": "/api/attention",
           "body": {
-            "versions": [
-              1
-            ]
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/sessions",
+          "path": "/api/sessions",
           "body": {
             "agents": [
               {
@@ -40,41 +43,47 @@
                 ]
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/threads",
+          "path": "/api/threads",
           "body": {
             "threads": [
               {
                 "agent": "builder",
                 "session": "agent-one",
-                "number": 7,
                 "title": "Release approval",
                 "last_seq": 3,
                 "unread": 1,
                 "open_asks": {
                   "count": 1
-                }
+                },
+                "id": 7
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/s/builder/agent-one/threads/7",
+          "path": "/api/t/7",
           "body": {
             "thread": {
               "agent": "builder",
               "session": "agent-one",
-              "number": 7,
               "title": "Release approval",
               "last_seq": 3,
               "unread": 1,
               "open_asks": {
                 "count": 1
-              }
+              },
+              "id": 7
             },
             "messages": [
               {
@@ -102,12 +111,18 @@
                 ]
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/wait",
-          "hold": true
+          "path": "/api/wait",
+          "hold": true,
+          "headers": {
+            "Agention-API": "10"
+          }
         }
       ],
       "name": "inbox",
@@ -134,20 +149,23 @@
       "server": [
         {
           "method": "GET",
-          "path": "/api/operator",
+          "path": "/api/attention",
           "body": {
-            "versions": [
-              1
-            ]
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         }
       ],
       "steps": [
         {
           "see": [
-            "Connect your inbox",
+            "Connect Agention",
             "Add an operator API key",
-            "Settings → API keys"
+            "Settings \u2192 API keys"
           ],
           "shot": "setup-unset",
           "status": "signed out"
@@ -162,16 +180,19 @@
       "server": [
         {
           "method": "GET",
-          "path": "/api/operator",
+          "path": "/api/attention",
           "body": {
-            "versions": [
-              1
-            ]
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/sessions",
+          "path": "/api/sessions",
           "body": {
             "agents": [
               {
@@ -187,41 +208,47 @@
                 ]
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/threads",
+          "path": "/api/threads",
           "body": {
             "threads": [
               {
                 "agent": "builder",
                 "session": "agent-one",
-                "number": 7,
                 "title": "Release approval",
                 "last_seq": 3,
                 "unread": 1,
                 "open_asks": {
                   "count": 1
-                }
+                },
+                "id": 7
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/s/builder/agent-one/threads/7",
+          "path": "/api/t/7",
           "body": {
             "thread": {
               "agent": "builder",
               "session": "agent-one",
-              "number": 7,
               "title": "Release approval",
               "last_seq": 3,
               "unread": 1,
               "open_asks": {
                 "count": 1
-              }
+              },
+              "id": 7
             },
             "messages": [
               {
@@ -249,26 +276,32 @@
                 ]
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/wait",
-          "hold": true
+          "path": "/api/wait",
+          "hold": true,
+          "headers": {
+            "Agention-API": "10"
+          }
         }
       ],
       "steps": [
         {
           "see": [
             "Your inbox is connected to this server.",
-            "Agent plugins"
+            "Your inbox is ready"
           ],
-          "shot": "setup-saved",
+          "shot": "setup",
           "status": "connected",
           "agentEnv": {
             "AGENTION_URL": "{url}",
-            "AGENTWORKS_AGENT": "{project}",
-            "AGENTWORKS_SESSION": "{agent_id}"
+            "AGENTION_AGENT": "pitwall",
+            "AGENTION_SESSION": "{agent_id}"
           }
         }
       ]
@@ -281,33 +314,42 @@
       "server": [
         {
           "method": "GET",
-          "path": "/api/operator",
+          "path": "/api/attention",
           "body": {
-            "versions": [
-              1
-            ]
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/sessions",
+          "path": "/api/sessions",
           "status": 401,
           "body": {
             "error": {
               "code": "unauthenticated",
               "message": "API key refused"
             }
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/threads",
+          "path": "/api/threads",
           "status": 401,
           "body": {
             "error": {
               "code": "unauthenticated",
               "message": "API key refused"
             }
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         }
       ],
@@ -329,16 +371,19 @@
       "server": [
         {
           "method": "GET",
-          "path": "/api/operator",
+          "path": "/api/attention",
           "body": {
-            "versions": [
-              1
-            ]
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/sessions",
+          "path": "/api/sessions",
           "body": {
             "agents": [
               {
@@ -354,41 +399,47 @@
                 ]
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/threads",
+          "path": "/api/threads",
           "body": {
             "threads": [
               {
                 "agent": "builder",
                 "session": "agent-one",
-                "number": 7,
                 "title": "Release approval",
                 "last_seq": 3,
                 "unread": 1,
                 "open_asks": {
                   "count": 1
-                }
+                },
+                "id": 7
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/s/builder/agent-one/threads/7",
+          "path": "/api/t/7",
           "body": {
             "thread": {
               "agent": "builder",
               "session": "agent-one",
-              "number": 7,
               "title": "Release approval",
               "last_seq": 3,
               "unread": 1,
               "open_asks": {
                 "count": 1
-              }
+              },
+              "id": 7
             },
             "messages": [
               {
@@ -416,19 +467,25 @@
                 ]
               }
             ]
+          },
+          "headers": {
+            "Agention-API": "10"
           }
         },
         {
           "method": "GET",
-          "path": "/api/operator/v1/wait",
-          "hold": true
+          "path": "/api/wait",
+          "hold": true,
+          "headers": {
+            "Agention-API": "10"
+          }
         }
       ],
       "steps": [
         {
           "see": [
             "Your inbox is connected to this server.",
-            "Agent plugins"
+            "Your inbox is ready"
           ],
           "shot": "upgrade-connected",
           "status": "connected"
@@ -442,7 +499,7 @@
           "version": "2.0.0",
           "pitwall": ">=0.8.0",
           "icon": "inbox",
-          "description": "Your coding agents’ questions, replies and server setup in one inbox",
+          "description": "Your coding agents\u2019 questions, replies and server setup in one inbox",
           "license": "Apache-2.0",
           "contributes": {
             "tiles": [
@@ -497,7 +554,7 @@
               "reason": "To put questions and counts on the right agent"
             },
             "shortcut": {
-              "reason": "To open your inbox with ⌘⇧U"
+              "reason": "To open your inbox with \u2318\u21e7U"
             }
           },
           "tagline": "Questions from every agent, answered in one place",
@@ -539,6 +596,419 @@
         ],
         "shot": "upgrade-review"
       }
+    },
+    {
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/attention",
+          "body": {
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions",
+          "body": {
+            "agents": [
+              {
+                "agent": "builder",
+                "sessions": [
+                  {
+                    "session": "agent-one",
+                    "status": {
+                      "state": "working",
+                      "title": "Prepare release"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/threads",
+          "body": {
+            "threads": [
+              {
+                "agent": "builder",
+                "session": "agent-one",
+                "title": "Release approval",
+                "last_seq": 3,
+                "unread": 1,
+                "open_asks": {
+                  "count": 1
+                },
+                "id": 7
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/t/7",
+          "body": {
+            "thread": {
+              "agent": "builder",
+              "session": "agent-one",
+              "title": "Release approval",
+              "last_seq": 3,
+              "unread": 1,
+              "open_asks": {
+                "count": 1
+              },
+              "id": 7
+            },
+            "messages": [
+              {
+                "seq": 3,
+                "live": true,
+                "text": "The release is ready to review.",
+                "asks": [
+                  {
+                    "number": 2,
+                    "question": "Publish this release?",
+                    "suggestions": [
+                      {
+                        "label": "Publish",
+                        "description": "Make the release available"
+                      },
+                      {
+                        "label": "Wait",
+                        "description": "Keep it in review"
+                      }
+                    ],
+                    "multiple": false,
+                    "impact": "blocking",
+                    "open": true
+                  }
+                ]
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/wait",
+          "hold": true,
+          "headers": {
+            "Agention-API": "10"
+          }
+        }
+      ],
+      "name": "tools",
+      "setup": false,
+      "tile": "main",
+      "size": [
+        1024,
+        820
+      ],
+      "steps": [
+        {
+          "see": [
+            "Publish this release?"
+          ]
+        },
+        {
+          "click": "4/advanced-tools",
+          "see": [
+            "Search messages and filter on the server"
+          ],
+          "shot": "tools"
+        }
+      ]
+    },
+    {
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/attention",
+          "body": {
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions",
+          "body": {
+            "agents": [
+              {
+                "agent": "builder",
+                "sessions": [
+                  {
+                    "session": "agent-one",
+                    "status": {
+                      "state": "working",
+                      "title": "Prepare release"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/threads",
+          "body": {
+            "threads": [
+              {
+                "agent": "builder",
+                "session": "agent-one",
+                "title": "Release approval",
+                "last_seq": 3,
+                "unread": 1,
+                "open_asks": {
+                  "count": 1
+                },
+                "id": 7
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/t/7",
+          "body": {
+            "thread": {
+              "agent": "builder",
+              "session": "agent-one",
+              "title": "Release approval",
+              "last_seq": 3,
+              "unread": 1,
+              "open_asks": {
+                "count": 1
+              },
+              "id": 7
+            },
+            "messages": [
+              {
+                "seq": 3,
+                "live": true,
+                "text": "The release is ready to review.",
+                "asks": [
+                  {
+                    "number": 2,
+                    "question": "Publish this release?",
+                    "suggestions": [
+                      {
+                        "label": "Publish",
+                        "description": "Make the release available"
+                      },
+                      {
+                        "label": "Wait",
+                        "description": "Keep it in review"
+                      }
+                    ],
+                    "multiple": false,
+                    "impact": "blocking",
+                    "open": true
+                  }
+                ]
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/wait",
+          "hold": true,
+          "headers": {
+            "Agention-API": "10"
+          }
+        }
+      ],
+      "name": "compose",
+      "setup": false,
+      "tile": "main",
+      "size": [
+        1024,
+        820
+      ],
+      "steps": [
+        {
+          "see": [
+            "Publish this release?"
+          ]
+        },
+        {
+          "click": "0/new-thread",
+          "see": [
+            "New thread"
+          ],
+          "shot": "compose"
+        }
+      ]
+    },
+    {
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/attention",
+          "body": {
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions",
+          "body": {
+            "agents": [
+              {
+                "agent": "builder",
+                "sessions": [
+                  {
+                    "session": "agent-one",
+                    "status": {
+                      "state": "working",
+                      "title": "Prepare release"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/threads",
+          "body": {
+            "threads": [
+              {
+                "agent": "builder",
+                "session": "agent-one",
+                "title": "Release approval",
+                "last_seq": 3,
+                "unread": 1,
+                "open_asks": {
+                  "count": 1
+                },
+                "id": 7
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/t/7",
+          "body": {
+            "thread": {
+              "agent": "builder",
+              "session": "agent-one",
+              "title": "Release approval",
+              "last_seq": 3,
+              "unread": 1,
+              "open_asks": {
+                "count": 1
+              },
+              "id": 7
+            },
+            "messages": [
+              {
+                "seq": 3,
+                "live": true,
+                "text": "The release is ready to review.",
+                "asks": [
+                  {
+                    "number": 2,
+                    "question": "Publish this release?",
+                    "suggestions": [
+                      {
+                        "label": "Publish",
+                        "description": "Make the release available"
+                      },
+                      {
+                        "label": "Wait",
+                        "description": "Keep it in review"
+                      }
+                    ],
+                    "multiple": false,
+                    "impact": "blocking",
+                    "open": true
+                  }
+                ]
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/wait",
+          "hold": true,
+          "headers": {
+            "Agention-API": "10"
+          }
+        }
+      ],
+      "name": "compact",
+      "setup": false,
+      "tile": "main",
+      "size": [
+        640,
+        820
+      ],
+      "steps": [
+        {
+          "see": [
+            "builder / agent-one",
+            "Release approval",
+            "Publish this release?"
+          ],
+          "shot": "compact"
+        }
+      ]
     }
   ]
 }

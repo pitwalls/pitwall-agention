@@ -17,7 +17,7 @@ fn start() -> (Arc<Operator>,Session) {
 fn lists_threads_groups_sessions_and_exposes_questions() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
-    assert!(tile.find_text("builder / agent-one").is_some(),"{}",tile.text_snapshot());
+    assert!(tile.find_text("Builder ·").is_some(),"{}",tile.text_snapshot());
     assert!(tile.find_text("Prepare release").is_some());
     assert_eq!(tile.asks().len(),1);
     assert_eq!(tile.asks()[0].from.as_deref(),Some("agent-one"));
@@ -71,6 +71,7 @@ fn mark_read_and_archive_only_through_loaded_messages() {
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
     tile.click_key("mark-read");
     assert!(fake.state.lock().unwrap().read);
+    tile.click_key("decline").advance(Duration::from_secs(6));
     tile.click_key("archive");
     tile.wait_for_text("Your inbox is clear",Duration::from_secs(3));
     assert!(fake.state.lock().unwrap().archived);
@@ -126,7 +127,7 @@ fn absent_key_never_starts_an_authenticated_request() {
         .serve(move |req,reply|f.handle(req,reply)).open("main");
     assert!(tile.text_snapshot().contains("Add an operator API key"),"{}",tile.text_snapshot());
     tile.advance(Duration::from_secs(30));
-    assert!(fake.state.lock().unwrap().requests.iter().all(|(_,url,_)| url.ends_with("/api/operator")));
+    assert!(fake.state.lock().unwrap().requests.iter().all(|(_,url,_)| url.ends_with("/api/attention")));
 }
 #[test]
 fn rate_limits_wait_for_retry_after_before_requesting_again() {
@@ -160,4 +161,47 @@ fn taking_back_a_reply_preserves_the_new_draft_too() {
     assert!(snapshot.contains("First reply") && snapshot.contains("Next thought"),"{snapshot}");
     tile.advance(Duration::from_secs(8));
     assert!(fake.state.lock().unwrap().writes.is_empty());
+}
+#[test]
+fn global_thread_ids_and_version_header_are_used_for_every_operation() {
+    let fake = Arc::new(Operator::default()); fake.state.lock().unwrap().thread_id=Some(1287);
+    let mut tile=harness(fake.clone()).open("main");
+    tile.wait_for_text("Publish this release?",Duration::from_secs(3));
+    tile.click_key("mark-read").click_key("mark-unread");
+    tile.click_key("pick-0").click_key("send-answer").advance(Duration::from_secs(6));
+    let s=fake.state.lock().unwrap();
+    assert_eq!(s.writes.len(),1);
+    assert!(!s.read);
+    assert!(s.requests.iter().any(|(_,url,_)|url.ends_with("/api/t/1287/messages")));
+    assert!(!s.requests.iter().any(|(_,url,_)|url.contains("/t/7")));
+}
+#[test]
+fn history_participants_bridge_and_registration_attention_are_visible() {
+    let fake=Arc::new(Operator::default());
+    {let mut s=fake.state.lock().unwrap();s.pending_registrations=2;s.bridge_version=Some("too_old".into());s.attachments=true;}
+    let mut tile=harness(fake.clone()).grant("show.browser").open("main");
+    tile.wait_for_text("Publish this release?",Duration::from_secs(3));
+    let snapshot=tile.text_snapshot();
+    assert!(snapshot.contains("Operator · audience · read through #0"),"{snapshot}");
+    assert!(snapshot.contains("signed_request"));
+    assert!(snapshot.contains("result.png"));
+    assert!(snapshot.contains("Update this agent’s Agention plugin"));
+    assert!(snapshot.contains("2 agent connections need approval"));
+    assert!(matches!(tile.toolbar().badge,Some((ToolbarBadge::Count(3),_))));
+    tile.click_key("agent-attention");
+    assert!(tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenBrowser{url} if url.as_str().ends_with("/sessions"))));
+    tile.click_key("decline").advance(Duration::from_secs(6));
+    assert!(tile.text_snapshot().contains("Publish this release? — Declined"));
+}
+#[test]
+fn resolved_questions_allow_a_settling_reply() {
+    let (fake,mut tile)=start();
+    tile.wait_for_text("Publish this release?",Duration::from_secs(3));
+    tile.click_key("decline").advance(Duration::from_secs(6));
+    tile.toggle("settle-reply").type_into("reply","Review complete.").click_key("send-reply");
+    tile.advance(Duration::from_secs(6));
+    let s=fake.state.lock().unwrap();
+    assert_eq!(s.writes[1]["settles"],true);
+    assert!(s.settled);
+    assert!(tile.text_snapshot().contains("Settled"));
 }

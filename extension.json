@@ -2,10 +2,10 @@
   "v": 2,
   "id": "agention",
   "name": "Agention",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "pitwall": ">=0.9.0",
   "icon": "inbox",
-  "description": "Your coding agents’ questions, replies and server setup in one inbox",
+  "description": "Your coding agents\u2019 questions, replies and server setup in one inbox",
   "license": "Apache-2.0",
   "contributes": {
     "tiles": [
@@ -63,17 +63,17 @@
       "reason": "To put questions and counts on the right agent"
     },
     "shortcut": {
-      "reason": "To open your inbox with ⌘⇧U"
+      "reason": "To open your inbox with \u2318\u21e7U"
     },
     "show.browser": {
-      "reason": "To open your server’s sign-in and API key pages in your browser"
+      "reason": "To open your server\u2019s sign-in and API key pages in your browser"
     },
     "agents.env": {
       "reason": "So the plugin in newly started agents finds this server and uses its own project and session identity",
       "names": [
         "AGENTION_URL",
-        "AGENTWORKS_AGENT",
-        "AGENTWORKS_SESSION"
+        "AGENTION_AGENT",
+        "AGENTION_SESSION"
       ]
     },
     "programs": {
@@ -102,7 +102,7 @@
             "plugin",
             "marketplace",
             "add",
-            "WayfarerLabs/agention#v0.8.0"
+            "WayfarerLabs/agention#v0.9.0"
           ]
         },
         {
@@ -146,7 +146,7 @@
             "add",
             "WayfarerLabs/agention",
             "--ref",
-            "v0.8.0"
+            "v0.9.0"
           ]
         },
         {
@@ -186,7 +186,7 @@
             "{data}/server",
             "--no-audit",
             "--no-fund",
-            "@wayfarerlabs/agention@0.8.0"
+            "@wayfarerlabs/agention@0.9.0"
           ]
         },
         {
@@ -216,6 +216,12 @@
           ]
         }
       ]
+    },
+    "files.read": {
+      "reason": "To upload a project file only when you choose Upload attachment; not needed to connect"
+    },
+    "files.write": {
+      "reason": "To save attachments as new files under agention-downloads in the project you opened; not needed to connect"
     }
   },
   "tagline": "Questions from every agent, answered in one place",
@@ -232,6 +238,14 @@
     {
       "path": "screenshots/setup.png",
       "caption": "Connect a server with host-owned settings and a secure API key field"
+    },
+    {
+      "path": "screenshots/tools.png",
+      "caption": "Optional message search, saved views, agent registration and tag tools"
+    },
+    {
+      "path": "screenshots/compose.png",
+      "caption": "Start a thread in an approved agent session with a five-second Undo window"
     }
   ]
 }

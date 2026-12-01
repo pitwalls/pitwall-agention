@@ -1,97 +1,82 @@
 # Agention
 
-Your agents’ threads and questions in one Pitwall tile. Threads are grouped
-by agent and session. Pick suggested answers, write your own words, decline,
-or reply to the thread; every send has a five second Undo window. Mark read
-and Archive apply only through messages the tile has loaded.
+Your agents’ questions, comments and replies in one Pitwall tile. Pick suggested
+answers, write your own, decline, or reply; sends have a five second Undo window.
+Start new threads in approved sessions and edit your own messages through the
+same Undo window; the server verifies authorship. Replacements retain live
+answers, file references and links. Threads show authors, read participants,
+answer history and attachment links.
+Filter titles or agents, switch between unread, pending, settled and archived
+threads, mark read/unread, and settle a thread with a reply.
 
-Agention extension **3.0.0** requires **Pitwall 0.9.0 or later**. Its optional
-server and agent-plugin installation is pinned to **Agention 0.8.0**.
+Extension **4.0.0** requires **Pitwall 0.9.0 or later** and **Agention 0.9.0
+with general API 10**. The optional server and agent plugins are pinned to 0.9.0.
+See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/main/docs/upstream-compatibility.md) for tested
+native coverage and features that open in Agention’s web UI. Native tools include message search and filters, saved views, tags, registration
+approval/rejection/revocation, and bounded project-file transfers.
 
 ![Inbox, dark](screenshots/inbox-dark.png)
-![Inbox, light](screenshots/inbox-light.png)
 
-The inbox connects to the server’s operator v1 API. Its operator API key needs
-`threads:read`, `threads:write`, and `sessions:read`. Pitwall keeps the key in
-its secure store and adds it to requests by reference; the tile never reads it.
-A missing, revoked, expired or insufficiently scoped key shows a setup message.
+## Connect
 
-Allow network access to your server and agent access for counts and questions
-beside the matching agent. Matching uses the session’s stable agent ID, never
-its display name. Allow the shortcut permission to open the inbox with ⌘⇧U.
-The toolbar count shows open asks. One long poll follows the server cursor;
-connection failures retry with backoff and rate limits respect `Retry-After`.
-Failed message sends keep their original request IDs when retried.
+1. Open Setup and enter your existing Agention server address.
+2. Open the server, sign in, and create a key in Settings → API keys with
+   `threads:read`, `threads:write` and `sessions:read`.
+3. Paste it into the secure key field and select Connect, then Open inbox.
 
-## Updating from 2.0.0
+Pitwall stores the key in its secure store and supplies it by reference; this
+extension never reads its value. Network and browser permissions remain explicit.
+Optional agent integration and local server installation are collapsed below
+the connection form. Each native command still needs its own approval.
 
-Review the new **Programs**, **agent environment variables**, and browser-link
-permissions before updating. Your extension data folder, saved server address
-and operator API key are kept. New permissions wait for Allow; each native
-command also asks for its exact approval. Review shows these changes before
-Update replaces the installed copy, which is retained for Go back.
+Pending registrations and refused bridges show an attention count. Approve,
+reject or revoke registration in the optional tools panel, or open the Sessions
+page. Registration decisions need `sessions:approve`; tags need `sessions:write`,
+and saved views need `saved-views:read` / `saved-views:write`. These scopes are
+optional for connecting the inbox. Passkey and API-key management, push, transcription
+and server drafts remain in the web UI. Upload files from project-relative paths with `files.read`, preview text/images
+natively, or save new project files with `files.write`. Transfers are bounded by
+the smaller of the server’s limit and 8 MiB; text previews show the first 64 KiB.
+Other folders and larger files open in the full web thread. The SDK has no
+arbitrary file picker or streaming transfer API. Existing downloads are never
+overwritten. Image preview cache is removed on connection/key changes.
 
-Servers you run separately remain yours to manage. If 2.0.0 managed your local
-server, Update stops it and keeps its data; allow Programs and start it from
-Setup when ready. The local-server and agent-plugin controls below are optional.
-Restart existing agents after changing their plugin or environment so that they
-load the new setup.
+## Updating from 3.0.0
+
+The old operator API was removed upstream. Upgrade the server and plugins to
+Agention 0.9.0 before connecting this major release. Older servers show an
+explicit upgrade message. Saved server settings, secure key and extension data
+are retained; your existing key needs the scopes above. Local server data stays
+in the extension’s private folder. Review permissions and native commands.
+
+New agent registrations use namespace `pitwall` and the stable Pitwall agent ID.
+The inbox displays the matching local agent name and project. Existing agents
+keep their old environment until restarted; approve registrations in the optional Tools panel with a `sessions:approve`
+key, or in the web UI. No running agents or provider configuration are changed automatically.
 
 ## Develop
 
-This extension was generated fresh from the checkout root with
-`pitwall extension new extensions/agention --template list --sdk . --no-skill`,
-then implemented against the public SDK and
-[Agention 0.8.0’s operator API](https://github.com/WayfarerLabs/agention/blob/v0.8.0/docs/operator-api.md).
-No adapter or previous tile source was reused.
+The public SDK and harness share the exact revision in `.pitwall-sdk-rev`.
+Requests use general API 10 and global thread IDs. Tests run the actual component
+against a neutral in-memory API with a virtual clock, without sockets, real
+credentials or native programs. Compiler paths are remapped for portable builds.
 
 ```sh
-cargo test                         # neutral in-memory API; no real server
-cargo build --release --target wasm32-wasip2
-cp target/wasm32-wasip2/release/agention.wasm tile.wasm
-pitwall extension check .           # offline manifest/component checks
+python3 scripts/build-component.py
+python3 scripts/cargo.py test --locked --all-features
+python3 scripts/check-deps.py
+pitwall-cli extension check . --human
 ```
-
-`src/model.rs` holds the subset of the operator v1 schema used here;
-`src/lib.rs` contains the inbox and request controller. `tests/fake/` models
-the API’s authentication, message IDs, seen cursors and read/archive marks.
-Tests use the public harness and virtual clock, with no sockets or keychain.
-
-## Connect a server
-
-Open **Set up** from the inbox. Enter your server address in the host-owned
-Server address field. Network access must also be allowed in Permissions;
-changing the address preserves an explicit refusal.
-
-Use **Open server** to sign in in your browser (allow the separate browser-link
-permission first), then open **Settings → API keys** and create an operator
-key with `threads:read`, `threads:write` and `sessions:read`. Paste it into
-the secure field. Pitwall saves it in the system secure store without sending
-its value to this extension. **Check connection** checks the public operator
-API versions, then authenticates to load the inbox. Setup shows Connected or
-a reason to fix, including an unsupported server or a missing/revoked key.
-
-Changing the address or replacing/removing the key invalidates old replies.
-Removing a key clears the inbox’s questions and counts. Local server and agent
-plugin controls are described below.
-
-![Connected Setup, dark](screenshots/setup-dark.png)
-![Connected Setup, light](screenshots/setup-light.png)
-
-`test/app.json` uses independent Setup cases against a neutral loopback fake.
-The generic shipped-extension app test captures unset, saved and failing
-states in dark and light with `PITWALL_TILE_SHOTS=<output-folder>`; it never
-opens a visible app window or reads the real user’s server/keychain.
 
 ### Agent plugins
 
 These controls manage the default Claude Code and Codex profiles. Named Pitwall
-accounts have separate configuration folders and need their own plugin setup.
+profiles have separate configuration folders and need their own plugin setup.
 The environment permission supplies connection and identity variables to new
-agents; it does not install plugins into every account.
+agents; it does not install plugins into every profile.
 
 Setup checks Claude Code and Codex through their documented `plugin list --json`
-commands. Install pins Agention's marketplace to **v0.8.0**, then installs
+commands. Install pins Agention's marketplace to **v0.9.0**, then installs
 `agention@agention`. If the plugin is already detected, Install replaces that
 marketplace first. **Replace marketplace and install** also handles a marketplace
 left at another release without an installed plugin; it removes the marketplace's
@@ -100,24 +85,24 @@ through its CLI. Every exact line needs Pitwall's Programs approval, and a denie
 or failed line stops the sequence. No shell or provider configuration-file editing
 is involved.
 
-The plugin commands follow [Agention 0.8.0's operator guide](https://github.com/WayfarerLabs/agention/blob/v0.8.0/docs/operator-guide.md),
+The plugin commands follow [Agention 0.9.0's operator guide](https://github.com/WayfarerLabs/agention/blob/v0.9.0/docs/operator-guide.md),
 with plugin-list schemas from [Claude Code's command reference](https://code.claude.com/docs/en/plugins/cli-reference)
 and [Codex's CLI implementation](https://github.com/openai/codex/blob/main/codex-rs/cli/src/plugin_cmd.rs).
 An absent CLI or unsupported list format produces a useful state instead of
 claiming the plugin is installed.
 
 With **agent environment variables** allowed, newly started agents in enabled
-projects receive `AGENTION_URL` from the server setting, `AGENTWORKS_AGENT` from
-the project's folder name and `AGENTWORKS_SESSION` from their stable session ID.
+projects receive `AGENTION_URL` from the server setting, `AGENTION_AGENT` from
+the stable namespace `pitwall` and `AGENTION_SESSION` from their stable Pitwall agent ID.
 The operator API key is never part of this environment. Existing sessions keep
 their environment and loaded plugin until restarted. Plugin setup does not enable
 agent queues or send prompts to agents.
 
 ### Optional local server
 
-The local server controls follow [Agention 0.8.0’s CLI contract](https://github.com/WayfarerLabs/agention/blob/v0.8.0/docs/operator-guide.md).
+The local server controls follow [Agention 0.9.0’s CLI contract](https://github.com/WayfarerLabs/agention/blob/v0.9.0/docs/operator-guide.md).
 Allow Programs, then check Node.js **24 or later** and npm. **Install server**
-installs exactly `@wayfarerlabs/agention@0.8.0` under the extension’s private
+installs exactly `@wayfarerlabs/agention@0.9.0` under the extension’s private
 `server/` prefix, checks its version, and waits for an explicit **Start server**.
 It never installs globally. Every resolved native command has its own approval;
 a denied or failed step stops the sequence.
@@ -166,6 +151,4 @@ The manual package workflow produces an unsigned `.pwtile`, SHA-256 and source/S
 commit records. An operator downloads and checks it, signs it locally with
 `pitwall-cli extension sign <file.pwtile> --key <private-key>`, and releases the
 package and `.pwsig` together. Never add private keys or passwords to this repo.
-Use `pitwall-cli extension publish` only after the release exists. Existing
-screenshots and the Apache-2.0 license ship with the package; C4’s Inter font
-license stays beside its source build fonts, which never enter the package.
+Use `pitwall-cli extension publish` only after the release exists. The Apache-2.0 license ships with the package.

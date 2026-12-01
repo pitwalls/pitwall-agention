@@ -21,7 +21,7 @@ jobs:
           targets: wasm32-wasip2
       - uses: Swatinem/rust-cache@v2
       - run: python3 scripts/build-component.py
-      - run: cargo test --locked --all-features
+      - run: python3 scripts/cargo.py test --locked --all-features
       - run: python3 scripts/check-deps.py
       - run: cargo install --locked --debug --git https://github.com/pitwalls/pitwall --rev "$(cat .pitwall-sdk-rev)" pitwall-cli --root .tools
       - name: Check and pack, offline and unsigned

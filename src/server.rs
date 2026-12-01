@@ -1,9 +1,9 @@
-//! Optional local server, using the pinned upstream 0.8.0 CLI contract.
+//! Optional local server, using the pinned upstream 0.9.0 CLI contract.
 //! All native work goes through Programs; no OS-specific code or global install.
 use super::*;
 use pitwall_extension::programs::{self, Command, State};
 
-pub const VERSION: &str = "0.8.0";
+pub const VERSION: &str = "0.9.0";
 pub const ENTRY: &str = "{data}/server/node_modules/@wayfarerlabs/agention/dist/agention.js";
 pub const NAME: &str = "agention-server";
 const ENABLED: &str = "local-server-enabled";
@@ -35,15 +35,16 @@ impl Default for LocalServer {
     fn default() -> Self { Self { phase: Phase::Stopped, intent: Intent::Check, pending: None, enabled: false, programs_granted: false, installed: false, native: State::Stopped, pid: None, operator: None, notice: None, probe: None, retry: None, probes: 0, epoch: 0 } }
 }
 impl LocalServer {
+    pub(super) fn needs_attention(&self) -> bool { self.enabled && matches!(self.phase, Phase::Error | Phase::Missing | Phase::Permission | Phase::Unreachable) }
     fn running(&self) -> bool { self.native == State::Running }
     fn active(&self) -> bool { matches!(self.native, State::Asking | State::Starting | State::Running) }
     fn label(&self) -> &'static str {
-        match self.phase { Phase::Stopped => "Local server stopped", Phase::CheckingNode => "Checking Node.js", Phase::CheckingVersion => "Checking server version", Phase::Missing => "Server not installed", Phase::Installed => "Agention 0.8.0 installed", Phase::Installing => "Installing Agention 0.8.0", Phase::Starting => "Starting local server", Phase::Running => "Local server running", Phase::Elsewhere => "Running elsewhere", Phase::Unreachable => "Public address not ready", Phase::Permission => "Programs permission needed", Phase::Error => "Local server needs attention" }
+        match self.phase { Phase::Stopped => "Local server stopped", Phase::CheckingNode => "Checking Node.js", Phase::CheckingVersion => "Checking server version", Phase::Missing => "Server not installed", Phase::Installed => "Agention 0.9.0 installed", Phase::Installing => "Installing Agention 0.9.0", Phase::Starting => "Starting local server", Phase::Running => "Local server running", Phase::Elsewhere => "Running elsewhere", Phase::Unreachable => "Public address not ready", Phase::Permission => "Programs permission needed", Phase::Error => "Local server needs attention" }
     }
 }
 
 fn version_command() -> Command { Command::new("node").args([ENTRY, "version"]) }
-fn install_command() -> Command { Command::new("npm").args(["install", "--prefix", "{data}/server", "--no-audit", "--no-fund", "@wayfarerlabs/agention@0.8.0"]) }
+fn install_command() -> Command { Command::new("npm").args(["install", "--prefix", "{data}/server", "--no-audit", "--no-fund", "@wayfarerlabs/agention@0.9.0"]) }
 fn start_command() -> Command { Command::new("node").args([ENTRY, "serve", "--data", "{data}", "--origin", "{setting:server}", "--listen", "{setting:listen}"]) }
 fn first_link_command() -> Command {
     // Upstream refuses --operator-name when an operator already exists,
@@ -182,7 +183,7 @@ impl Inbox {
             }
             Step::Install => self.run_local_step(Step::Version, version_command(), cx),
             Step::Version => {
-                if done.stdout.trim() != format!("agention {VERSION}") { self.local_server.installed = false; self.local_problem("The local server is not the pinned Agention 0.8.0. Stop it and install the pinned version below."); return; }
+                if done.stdout.trim() != format!("agention {VERSION}") { self.local_server.installed = false; self.local_problem("The local server is not the pinned Agention 0.9.0. Stop it and install the pinned version below."); return; }
                 self.local_server.installed = true;
                 self.local_server.phase = Phase::Installed;
                 if self.local_server.intent == Intent::Start { self.local_start(cx); }
@@ -232,7 +233,7 @@ impl Inbox {
                     State::Asking | State::Starting => { self.local_server.phase = Phase::Starting; self.cancel_local_probe(cx); }
                     State::Denied => { self.local_server.phase = Phase::Error; self.local_server.notice = Some("The server command was not allowed. Nothing was started.".into()); self.local_server.enabled = false; let _ = storage::delete(ENABLED); }
                     State::Failed => { self.local_server.phase = Phase::Error; self.local_server.notice = Some("The server stopped after its retries. Check its Log in Programs below, then try Start again.".into()); self.cancel_local_probe(cx); }
-                    State::Stopped | State::Exited => { self.local_server.phase = Phase::Stopped; self.cancel_local_probe(cx); }
+                    State::Stopped | State::Exited => { self.local_server.phase = if self.local_server.programs_granted { Phase::Stopped } else { Phase::Permission }; self.cancel_local_probe(cx); }
                 }
                 cx.notify(); true
             }
@@ -263,7 +264,7 @@ impl Inbox {
         let can_link = self.local_server.running() && self.local_server.pid.is_some() && self.local_server.operator == Some(false) && cx.is_granted("show.browser");
         v_flex().id("local-server").gap_2().child(divider())
             .child(text("Run a server on this computer").font_semibold())
-            .child(text("Optional. Installs Agention 0.8.0 in this extension’s private folder, using Node.js 24 or later and npm. Each exact command asks in Pitwall; nothing is installed globally.").text_sm().text_color(Token::Text2))
+            .child(text("Optional. Installs Agention 0.9.0 in this extension’s private folder, using Node.js 24 or later and npm. Each exact command asks in Pitwall; nothing is installed globally.").text_sm().text_color(Token::Text2))
             .child(text("Use a public HTTPS domain in Server address above. Passkeys need it; this plain HTTP listener sits behind your reverse proxy or Tailscale Serve.").text_sm().text_color(Token::Text2))
             .child(setting_field("listen").id("listen-field").placeholder("127.0.0.1:8080"))
             .child(badge(self.local_server.label()).tone(if matches!(self.local_server.phase, Phase::Error | Phase::Permission | Phase::Unreachable) { Tone::Warn } else { Tone::Info }))
