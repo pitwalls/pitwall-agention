@@ -14,8 +14,20 @@ pub struct State {
     pub foreign_edit: bool,
     pub extra_status: Option<u16>,
     pub registration_decision: Option<Value>,
+    pub registration_status: Option<String>,
     pub saved_views: Vec<Value>,
     pub tags: Vec<Value>,
+    pub groups:Vec<Value>,
+    pub truncated_tags:bool,
+    pub session_group:Option<u64>,
+    pub session_log:Vec<Value>,
+    pub extra_sessions:usize,
+    pub hold_log:bool,
+    pub log_replies:Vec<NetReply>,
+    pub log_read:u64,
+    pub bulk_action:Option<Value>,
+    pub bulk_status:Option<u16>,
+    pub list_total:Option<u64>,
     pub writes: Vec<Value>,
     pub answered: bool,
     pub pending_registrations: u32,
@@ -64,23 +76,41 @@ impl Operator {
         if path.contains("/messages/3/files/") {
             reply(Ok(NetResponse{status:200,headers:api_headers(),body:b"build passed".to_vec(),url:req.url.to_string()}));return;
         }
-        let advanced=path.starts_with("/api/registrations")||path.starts_with("/api/saved-views")||path=="/api/groups-and-tags"||path.starts_with("/api/tags")||path.ends_with("/tags")||path.ends_with("/remove");
+        if path=="/api/threads/actions/matching"||path=="/api/threads/actions" {
+            if let Some(status)=s.bulk_status{respond(req,reply,status,json!({"error":{"code":"stale","message":"count changed"}}));return;}
+            if path.ends_with("/matching"){assert_eq!(body["as_of"],"position-1");assert_eq!(body["expected"],1);assert!(body["filters"].get("sort").is_none());}else{assert_eq!(body["threads"],json!([{"thread_id":7,"through":3}]));assert!(body.get("expected").is_none());}
+            s.bulk_action=Some(body.clone());
+            match body["action"].as_str().unwrap(){"read"=>s.read=true,"unread"=>s.read=false,"read_and_archive"=>{if s.answered{s.archived=true;s.read=true;}},"decline_read_and_archive"=>{s.answered=true;s.archived=true;s.read=true;},_=>panic!("unknown bulk action")}
+            respond(req,reply,200,json!({"acted":[{"thread_id":7}],"declined":[],"kept":[]}));return;
+        }
+        if path.ends_with("/updates")&&req.method=="GET"{
+            if s.hold_log{s.log_replies.push(reply);return;}
+            let before=req.url.query_pairs().find(|(k,_)|k=="before").and_then(|(_,v)|v.parse::<u64>().ok()).unwrap_or(u64::MAX);
+            let updates=s.session_log.iter().filter(|u|u["seq"].as_u64().is_some_and(|seq|seq<before)).take(50).cloned().collect::<Vec<_>>();
+            respond(req,reply,200,json!({"updates":updates,"read_through":s.log_read}));return;
+        }
+        if path.ends_with("/updates/read")&&req.method=="POST"{let through=body["through"].as_u64().unwrap();assert!(s.session_log.iter().any(|u|u["seq"]==through));s.log_read=through;respond(req,reply,200,json!({"read_through":through}));return;}
+        let advanced=path.starts_with("/api/groups")||path.ends_with("/group")||path.starts_with("/api/registrations")||path.starts_with("/api/saved-views")||path=="/api/groups-and-tags"||path.starts_with("/api/tags")||path.ends_with("/tags")||path.ends_with("/remove");
         if advanced {
             if let Some(status)=s.extra_status{respond(req,reply,status,json!({"error":{"code":"not_found","message":"private server detail with test-operator-key"}}));return;}
-            let result=if path=="/api/registrations" {json!({"registrations":[{"id":9,"code":"ABCDE-FGHJK","status":"pending","proposed_agent":"builder","proposed_session":"agent-one","created_at":"2026-12-01T00:00:00Z","expires_at":"2026-12-02T00:00:00Z"}]})}
-            else if path.contains("/registrations/"){s.registration_decision=Some(body.clone());json!({"registration":{}})}
+            let result=if path=="/api/registrations" {json!({"registrations":[{"id":9,"code":"ABCDE-FGHJK","status":s.registration_status.as_deref().unwrap_or("pending"),"proposed_agent":"builder","proposed_session":"agent-one","created_at":"2026-12-01T00:00:00Z","expires_at":"2026-12-02T00:00:00Z"}]})}
+            else if path.contains("/registrations/"){s.registration_decision=Some(body.clone());let status=if path.ends_with("/approve"){"approved"}else if path.ends_with("/reject"){"rejected"}else{"revoked"};s.registration_status=Some(status.into());s.pending_registrations=s.pending_registrations.saturating_sub(1);json!({"registration":{"id":9,"code":"ABCDE-FGHJK","status":status,"proposed_agent":"builder","proposed_session":"agent-one"}})}
             else if path=="/api/saved-views"&&req.method=="POST"{let v=json!({"id":4,"name":body["name"],"view":body["view"]});s.saved_views.push(v.clone());v}
             else if path=="/api/saved-views"{json!({"views":s.saved_views})}
-            else if path=="/api/groups-and-tags"{json!({"groups":[],"tags":s.tags})}
+            else if path=="/api/groups-and-tags"{json!({"groups":s.groups,"tags":s.tags,"truncated":s.truncated_tags})}
+            else if path=="/api/groups"{let id=s.groups.iter().filter_map(|g|g["id"].as_u64()).max().unwrap_or(0)+1;let g=json!({"id":id,"name":body["name"],"color":body.get("color").cloned().unwrap_or(json!("blue")),"sessions":0});s.groups.push(g.clone());g}
+            else if path=="/api/groups/order"{let ids=body["groups"].as_array().unwrap();assert_eq!(ids.len(),s.groups.len());let mut groups=Vec::new();for id in ids{assert!(!groups.iter().any(|g:&Value|g["id"]==*id));groups.push(s.groups.iter().find(|g|g["id"]==*id).unwrap().clone());}s.groups=groups;json!({})}
+            else if path.starts_with("/api/groups/"){let parts=path.split('/').collect::<Vec<_>>();let id=parts[3].parse::<u64>().unwrap();if parts[4]=="remove"{s.groups.retain(|g|g["id"]!=id);if s.session_group==Some(id){s.session_group=None;}}else{let group=s.groups.iter_mut().find(|g|g["id"]==id).unwrap();group[parts[4]]=body[parts[4]].clone();}json!({})}
+            else if path.ends_with("/group"){s.session_group=body["group"].as_u64();json!({})}
             else if path=="/api/tags"{s.tags.push(body.clone());body.clone()}
             else{json!({})};
             respond(req,reply,200,result);return;
         }
         let result = if path == "/api/sessions" {
-            json!({"agents":[{"agent":"builder","tags":[],"sessions":[{"session":"agent-one","status":{"state":"working","title":"Prepare release"},"bridge_version":s.bridge_version}],"truncated":false}]})
+            sessions(&s)
         } else if path == "/api/threads" {
             if s.hold_threads { s.thread_replies.push(reply); return; }
-            json!({"threads": vec![thread(&s)],"total":if s.archived {0}else{1},"as_of":"position-1"})
+            json!({"threads": vec![thread(&s)],"total":s.list_total.unwrap_or(if s.archived {0}else{1}),"as_of":"position-1"})
         } else if path == "/api/wait" {
             if s.limit_wait {
                 s.limit_wait = false;
@@ -147,4 +177,12 @@ fn attachments(s:&State)->Vec<Value>{
     let mut file=json!({"name":"result.png","file":"aaaaaaaaaaaaaaaaaaaaaa","size":256,"type":"image/png"});
     if s.missing_attachment{file["missing"]=json!(true);}
     vec![file]
+}
+
+fn sessions(s:&State)->Value{
+ let mut first=json!({"session":"agent-one","created_at":"2026-12-01T00:00:00Z","tags":["release"],"presence":{"quiet":false},"registrations":[],"unread_updates":s.session_log.iter().filter(|u|u["seq"].as_u64().is_some_and(|n|n>s.log_read)).count(),"threads":{"total":1,"unread":1,"stranded":0,"settled":0},"open_asks":{"count":1,"blocking_count":1},"status":{"state":"working","title":"Prepare release","goal":"Ship the release","note":"Tests complete","percent":80,"updated_at":"2026-12-01T00:00:00Z"}});
+ if let Some(group)=s.session_group.and_then(|id|s.groups.iter().find(|g|g["id"]==id).cloned()){first["group"]=group;}
+ if let Some(bridge)=&s.bridge_version{first["bridge_version"]=json!(bridge);}
+ let mut rows=vec![first];for n in 0..s.extra_sessions{rows.push(json!({"session":format!("session-{n:03}"),"created_at":"2026-12-01T00:00:00Z","tags":[],"presence":{"quiet":true},"registrations":[],"unread_updates":0,"threads":{"total":0,"unread":0,"stranded":0,"settled":0},"open_asks":{"count":0,"blocking_count":0}}));}
+ json!({"agents":[{"agent":"builder","tags":[],"sessions":rows,"truncated":false}]})
 }

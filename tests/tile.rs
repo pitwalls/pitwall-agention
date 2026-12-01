@@ -71,6 +71,7 @@ fn mark_read_and_archive_only_through_loaded_messages() {
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
     tile.click_key("mark-read");
     assert!(fake.state.lock().unwrap().read);
+    if tile.find_key("back-to-inbox").is_some(){tile.click_key("back-to-inbox");}
     tile.click_key("decline").advance(Duration::from_secs(6));
     tile.click_key("archive");
     tile.wait_for_text("Your inbox is clear",Duration::from_secs(3));
@@ -112,6 +113,7 @@ fn unconfirmed_write_retries_with_the_same_id_and_body() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
     fake.state.lock().unwrap().fail_write=true;
+    if tile.find_key("back-to-inbox").is_some(){tile.click_key("back-to-inbox");}
     tile.click_key("decline").advance(Duration::from_secs(6));
     tile.click_key("failed-sends");
     let s=fake.state.lock().unwrap();
@@ -125,7 +127,7 @@ fn absent_key_never_starts_an_authenticated_request() {
     let fake=Arc::new(Operator::default()); let f=fake.clone();
     let mut tile=Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server","https://operator.example").grant("net")
         .serve(move |req,reply|f.handle(req,reply)).open("main");
-    assert!(tile.text_snapshot().contains("Add an operator API key"),"{}",tile.text_snapshot());
+    assert!(tile.text_snapshot().contains("Add an API key"),"{}",tile.text_snapshot());
     tile.advance(Duration::from_secs(30));
     assert!(fake.state.lock().unwrap().requests.iter().all(|(_,url,_)| url.ends_with("/api/attention")));
 }
@@ -189,7 +191,11 @@ fn history_participants_bridge_and_registration_attention_are_visible() {
     assert!(snapshot.contains("2 agent connections need approval"));
     assert!(matches!(tile.toolbar().badge,Some((ToolbarBadge::Count(3),_))));
     tile.click_key("agent-attention");
+    assert!(tile.find_key("approve-9").is_some());
+    assert!(!tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenBrowser{..})));
+    tile.click_key("web-sessions");
     assert!(tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenBrowser{url} if url.as_str().ends_with("/sessions"))));
+    if tile.find_key("back-to-inbox").is_some(){tile.click_key("back-to-inbox");}
     tile.click_key("decline").advance(Duration::from_secs(6));
     assert!(tile.text_snapshot().contains("Publish this release? — Declined"));
 }
@@ -197,6 +203,7 @@ fn history_participants_bridge_and_registration_attention_are_visible() {
 fn resolved_questions_allow_a_settling_reply() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
+    if tile.find_key("back-to-inbox").is_some(){tile.click_key("back-to-inbox");}
     tile.click_key("decline").advance(Duration::from_secs(6));
     tile.toggle("settle-reply").type_into("reply","Review complete.").click_key("send-reply");
     tile.advance(Duration::from_secs(6));

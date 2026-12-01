@@ -31,7 +31,7 @@ pub struct Thread {
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct OpenAsks { pub count: u32 }
 #[derive(Clone, Debug, Deserialize)]
-pub struct ThreadPage { pub threads: Vec<Thread>, pub next: Option<String> }
+pub struct ThreadPage { pub threads: Vec<Thread>, pub next: Option<String>, #[serde(default)] pub total:Option<u64>, #[serde(default)] pub as_of:Option<String> }
 #[derive(Clone, Debug, Deserialize)]
 pub struct WaitPage { pub threads: Vec<Thread>, pub since: String }
 #[derive(Clone, Debug, Deserialize)]
@@ -76,10 +76,14 @@ pub struct SessionAgent { pub agent: String, pub sessions: Vec<Session> }
 #[derive(Clone, Debug, Deserialize)]
 pub struct Session {
     pub session: String, pub status: Option<SessionStatus>,
+    #[serde(default)] pub group: Option<serde_json::Value>,
+    #[serde(default)] pub tags: Vec<String>,
+    #[serde(default)] pub unread_updates:u64,
+    #[serde(default)] pub presence:Option<serde_json::Value>,
     #[serde(default)] pub bridge_version: Option<String>,
 }
 #[derive(Clone, Debug, Deserialize)]
-pub struct SessionStatus { pub state: String, pub title: Option<String> }
+pub struct SessionStatus { pub state: String, pub title: Option<String>, #[serde(default)] pub goal:Option<String>, #[serde(default)] pub note:Option<String>, #[serde(default)] pub percent:Option<i64> }
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Author {
     #[serde(default)] pub kind: String,

@@ -144,6 +144,20 @@
       ]
     },
     {
+      "name": "first-install",
+      "settings": {},
+      "steps": [
+        {
+          "see": [
+            "One inbox for your agents",
+            "Set up on this computer",
+            "Use an existing server"
+          ],
+          "shot": "setup-first-install"
+        }
+      ]
+    },
+    {
       "name": "unset",
       "secrets": {},
       "server": [
@@ -163,9 +177,9 @@
       "steps": [
         {
           "see": [
-            "Connect Agention",
-            "Add an operator API key",
-            "Settings \u2192 API keys"
+            "Connect your inbox",
+            "Key scopes: threads:read, threads:write and sessions:read.",
+            "Add an API key to connect."
           ],
           "shot": "setup-unset",
           "status": "signed out"
@@ -294,7 +308,7 @@
         {
           "see": [
             "Your inbox is connected to this server.",
-            "Your inbox is ready"
+            "One inbox for your agents"
           ],
           "shot": "setup",
           "status": "connected",
@@ -485,7 +499,7 @@
         {
           "see": [
             "Your inbox is connected to this server.",
-            "Your inbox is ready"
+            "One inbox for your agents"
           ],
           "shot": "upgrade-connected",
           "status": "connected"
@@ -728,7 +742,7 @@
           ]
         },
         {
-          "click": "4/advanced-tools",
+          "click": "5/advanced-tools",
           "see": [
             "Search messages and filter on the server"
           ],

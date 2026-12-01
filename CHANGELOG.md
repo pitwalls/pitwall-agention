@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.1.0
+
+- Include the pinned Agention 0.9 server/web distribution and MIT/third-party notices; guide local startup, status, stop, secure sign-in and inbox connection without npm installation.
+
+- Shorter description, permission copy and guided connection setup with contextual browser links for upstream browser-only settings, drafts and dictation.
+- Native needs-approval routing opens actionable registration codes and preserves explicit existing-history acknowledgement, with editable identity/group/tag mapping.
+- Focused native sessions/groups tools support group CRUD/color/order, assignment, session search/paging and log read marks.
+- Bulk selected-thread and server-search actions include observed boundaries, a 500-thread limit, five-second Undo and stale-result guards.
+- Saved key/settings/data and plugin/environment remain unchanged; no plugin reinstall or agent restart is required from 4.0.
+
 ## 4.0.0
 
 - Migrate to Agention 0.9.0 general API 10 and global thread IDs; preserve saved settings and key, with actionable guidance for older servers.

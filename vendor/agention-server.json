@@ -1,0 +1,105 @@
+{
+  "package": "@wayfarerlabs/agention",
+  "version": "0.9.0",
+  "url": "https://registry.npmjs.org/@wayfarerlabs/agention/-/agention-0.9.0.tgz",
+  "archiveSha256": "75e25351d237014cfeeb95d4ab03ca8796ac140075c4d77c4f34f51a3fe4f807",
+  "npmIntegrity": "sha512-OV1TY0BjWFsVX0Cra4yyztkR/yAUN2yzegvqeqP3sOmjxh6g1ZYuZaho7+SjlzwNE4xhyI+dGLNootGZvBLAxQ==",
+  "license": "MIT",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1077,
+      "sha256": "035dfdc08b439f726a4419487f5732f1e705bfe32d5befc6ebacc3c6d324cf80"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2427,
+      "sha256": "8b10e517d2221e7072dedfa024101d5ac2eae745db2493943e011329985036c3"
+    },
+    {
+      "path": "dist/THIRD-PARTY-NOTICES.txt",
+      "bytes": 274171,
+      "sha256": "cc82ea3e391b6b8c60da1be83e28366dfe75a923a8619cf99298bd84c6b9da1b"
+    },
+    {
+      "path": "dist/agention.js",
+      "bytes": 2424601,
+      "sha256": "26cec66089f73e24269c79c10e307af96318dbacf849d942e4a1bdc3324191aa"
+    },
+    {
+      "path": "package.json",
+      "bytes": 960,
+      "sha256": "559f1473f42303b4facee8245b09ac2b36009b36a755af5e1a0322f7ff24e237"
+    },
+    {
+      "path": "web/assets/diagram-frame-R4GQZ66K.js",
+      "bytes": 5378183,
+      "sha256": "e2827599c4c5a622724947896e8b0981a138a2fa06cb8fe00f6c922d159e5c0a"
+    },
+    {
+      "path": "web/assets/diagram-frame-R4GQZ66K.js.br",
+      "bytes": 1144306,
+      "sha256": "590ac7c33da273fa2dd2875ffd5c657d80205e5599ae62a66a80458e05a5ae42"
+    },
+    {
+      "path": "web/assets/index-BKkcOCb4.js",
+      "bytes": 784863,
+      "sha256": "d19febc7e9c964f97f082f26161c59ed9630c2080494df06363c025510bb6569"
+    },
+    {
+      "path": "web/assets/index-BKkcOCb4.js.br",
+      "bytes": 199986,
+      "sha256": "7cd794798e4d24bc9ac9a4e1d7eb5a7b5449d373e1cab723915e0295074f29c3"
+    },
+    {
+      "path": "web/assets/index-DwcKG2Jg.css",
+      "bytes": 52650,
+      "sha256": "db6e8655a9f42c4ad51a6be7cbbf9d3fc6f9f14d6fb6e535434d5d149fcfea70"
+    },
+    {
+      "path": "web/assets/index-DwcKG2Jg.css.br",
+      "bytes": 8870,
+      "sha256": "865d0ad5e252705a204b4fd577a515bfad4fcc416fa3948ac170fad2852308c5"
+    },
+    {
+      "path": "web/diagram-frame.json",
+      "bytes": 46,
+      "sha256": "3eb3308eb7ec1821970e6682a268f3068490b037694bdedcc07f9c8268014d3c"
+    },
+    {
+      "path": "web/favicon.svg",
+      "bytes": 258,
+      "sha256": "91da5eb1f9329ad34b5267d52f8e12a39eeed28f3dfa29d3626fa77f302dd469"
+    },
+    {
+      "path": "web/icons/192.png",
+      "bytes": 5446,
+      "sha256": "f74f4e93bc241f141d29c03791bb827c67c71df5e3b466d56de729ea1f5b8a00"
+    },
+    {
+      "path": "web/icons/512.png",
+      "bytes": 15595,
+      "sha256": "c31f8c1bb806e00bb4752b070e97f2e4c85c7e364f43e3b95d1224f7061fed2b"
+    },
+    {
+      "path": "web/icons/maskable-512.png",
+      "bytes": 10529,
+      "sha256": "a4c694c8e5a5bea1f23c529da93877a53a62c1a0db0f482fc494176ad1e97ea5"
+    },
+    {
+      "path": "web/index.html",
+      "bytes": 1125,
+      "sha256": "35a56b61b483b3207d15fce93fafe4b09f0986a36bec13ce74abc2d5c0214e11"
+    },
+    {
+      "path": "web/manifest.webmanifest",
+      "bytes": 489,
+      "sha256": "42ab41d0f710960a12709d827e6abf200ea91d3b190396571992a410809584f5"
+    },
+    {
+      "path": "web/service-worker.js",
+      "bytes": 3352,
+      "sha256": "47f6b5a8964fc94ebee889397d280f87f26dab47c87e6875bd3e3232bd95a91c"
+    }
+  ]
+}

@@ -1,4 +1,8 @@
-# Agention compatibility
+# Agention compatibility — 4.1.0
+
+This page describes **4.1.0**. Rows marked **Added in 4.1** are not part of
+[published 4.0](https://github.com/pitwalls/pitwall-agention/blob/v4.0.0/docs/upstream-compatibility.md).
+The 4.0 package and its signed bytes remain unchanged.
 
 Audited against upstream **v0.9.0**, commit
 `bd09e36c4dc66d2efc091b8686c6e7d0391bd6e6`, released December 1, 2026.
@@ -10,14 +14,15 @@ are the authority for this comparison.
 ## Required protocol migration
 
 Agention 0.9 removes the agent API and every `/api/operator` route. Extension
-3.0.0 cannot connect to it. Extension 4.0.0 uses `/api/` and sends
+3.0.0 cannot connect to it. Extensions 4.0.0 and 4.1.0 use `/api/` and sends
 `Agention-API: 10` on every authenticated request. Threads use their global
 `id` and `/api/t/<id>`, retaining agent/session only for grouping and matching.
 Missing keys make no authenticated request. Old servers, incompatible API
 versions, expired keys, missing scopes and network refusals have distinct states.
 
-The optional server and plugin installations both pin upstream 0.9.0. Existing
-sessions must restart their updated plugin and register with the new server.
+The included server and optional plugin installation pin upstream 0.9.0.
+Existing sessions need restart only after changing their plugin/environment;
+updating 4.0 to 4.1 alone does not require a restart.
 The stable `pitwall` agent namespace and each Pitwall agent's persistent ID as
 its session avoid invalid names from project folders containing capitals or spaces.
 The native inbox maps sessions back to the friendly Pitwall agent and project.
@@ -42,9 +47,13 @@ expose account home directories to the extension.
 | Tags | Native create/rename/color/remove and replacement of session/agent tag sets; needs sessions:write for changes. |
 | Attachments | Native metadata, project-file upload, text/image preview and new-file download to the project; explicit file grants and min(server limit, SDK 8 MiB). Text previews show first 64 KiB. Arbitrary local file selection, streaming and larger files use the web UI because the public SDK exposes project-relative byte operations only. |
 | Registration approval | Native paginated list, approve/reject/revoke. Compare the code; existing-session approval requires an explicit whole-history acknowledgement. Decisions need sessions:approve. |
-| Session group/topic administration | Advanced administration remains in Agention’s Sessions web UI. The web thread timeline displays topics, but general API rejects topic writes from an operator; only the requesting session may set them. Native group CRUD/reordering is not implemented. |
+| Session groups — Added in 4.1 | Native creation, rename, color, full-order reordering, removal and session assignment/unassignment. sessions:read loads the whole group order; sessions:write changes it. Tag truncation does not make groups partial. |
+| Session logs — Added in 4.1 | Native paginated log with observed read-through marking, friendly local agent labels and bounded native pages. Newer updates remain unread until loaded. |
+| Registration mapping — Added in 4.1 | Native choice of agent/session names plus optional group/tags. Existing-history acknowledgement resets when identity changes. Group/tag changes additionally need sessions:write. |
+| Bulk thread actions — Added in 4.1 | Native selection or all server-search matches, read/unread/archive/decline-and-archive, five-second Undo and maximum 500 threads. Matching actions carry the server as_of/expected guard; selected actions retain their observed through values. Refusals and uncertain outcomes are not automatically replayed. |
+| Agent-owned status/topic writes | Upstream only allows the requesting session’s signed credential to report status or set topics; an operator API key or browser session cannot do so. Read-only status/topic data remains visible. |
 | API keys, passkeys, Settings, device push notifications, dictation and server drafts | Upstream explicitly forbids API-key calls for these operations. Use the signed-in Agention web UI; the extension never attempts to bypass that boundary. |
-| Local server setup | Optional private Node/npm installation, exact-command approvals, readiness check and private first-sign-in link. No global install or implicit reset. |
+| Local server setup | **Added in 4.1:** bundled pinned server/web distribution, verified private materialization, guided Node24/start/status/stop/sign-in flow. No npm runtime install. Exact-command approvals and first-operator guard remain explicit. |
 | CLI plugin setup | Optional, pinned Claude Code/Codex default-profile install/check/remove. New environment values apply only to newly started agents. |
 
 **Coverage is explicit, not a claim that every web feature is reimplemented.**
@@ -71,3 +80,19 @@ operator routes. Tests cover global IDs, old-server negotiation, scoped keys,
 connection invalidation, registration history acknowledgement, search serialization,
 saved views, project transfer grants, Undo/idempotency, and server refusal of a
 foreign message replacement. No tests read a real key or contact a live inbox.
+
+## Browser authentication boundary
+
+The authoritative v0.9 policy is `apps/server/src/policy.ts`; generated OpenAPI
+security labels alone do not grant these operations. API keys receive 404 for
+keys, passkeys, Settings, transcriptions, notifications and drafts regardless of
+scopes. The browser mount `/api/web` rejects Authorization headers, uses a Secure
+HttpOnly SameSite=Strict session cookie, and requires exact Origin plus CSRF for
+mutations. Sensitive key/passkey/device/voice mutations need a recent (under ten
+minutes) user-verifying passkey sign-in. This extension uses contextual browser
+links and never copies browser cookies or bypasses that policy.
+
+Verified web routes: `/settings/api-keys`, `/settings/passkeys`, `/settings/voice`,
+`/settings/notifications`, `/settings/storage`, `/sessions`,
+`/sessions/<agent>/<session>` and `/t/<id>`. No API authentication expansion or
+agent plugin/environment change is part of 4.1.

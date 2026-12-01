@@ -9,9 +9,9 @@ answer history and attachment links.
 Filter titles or agents, switch between unread, pending, settled and archived
 threads, mark read/unread, and settle a thread with a reply.
 
-Extension **4.0.0** requires **Pitwall 0.9.0 or later** and **Agention 0.9.0
-with general API 10**. The optional server and agent plugins are pinned to 0.9.0.
-See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/main/docs/upstream-compatibility.md) for tested
+Extension **4.1.0** requires **Pitwall 0.9.0 or later** and **Agention 0.9.0
+with general API 10**. The included server and optional agent plugins are pinned to 0.9.0.
+See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/v4.1.0/docs/upstream-compatibility.md) for tested
 native coverage and features that open in Agention’s web UI. Native tools include message search and filters, saved views, tags, registration
 approval/rejection/revocation, and bounded project-file transfers.
 
@@ -19,15 +19,17 @@ approval/rejection/revocation, and bounded project-file transfers.
 
 ## Connect
 
-1. Open Setup and enter your existing Agention server address.
-2. Open the server, sign in, and create a key in Settings → API keys with
-   `threads:read`, `threads:write` and `sessions:read`.
-3. Paste it into the secure key field and select Connect, then Open inbox.
+Setup guides one step at a time. Choose **Set up on this computer** to use the
+included server, or **Use an existing server** to enter your server address.
+Local setup checks Node.js 24 or later, starts the included server through
+Pitwall's approved Programs flow, and guides browser sign-in. Create an operator
+API key in the browser with `threads:read`, `threads:write` and `sessions:read`,
+then paste it into the secure field and connect.
 
-Pitwall stores the key in its secure store and supplies it by reference; this
-extension never reads its value. Network and browser permissions remain explicit.
-Optional agent integration and local server installation are collapsed below
-the connection form. Each native command still needs its own approval.
+A connected Setup shows **Open inbox** and **Change connection**. Optional agent
+integration and account settings appear afterward. Pitwall stores the key in its
+secure store and supplies it by reference; the extension never reads its value.
+Network/browser grants and each exact native command remain explicit.
 
 Pending registrations and refused bridges show an attention count. Approve,
 reject or revoke registration in the optional tools panel, or open the Sessions
@@ -40,6 +42,27 @@ the smaller of the server’s limit and 8 MiB; text previews show the first 64 K
 Other folders and larger files open in the full web thread. The SDK has no
 arbitrary file picker or streaming transfer API. Existing downloads are never
 overwritten. Image preview cache is removed on connection/key changes.
+
+## Updating from 4.0.0
+
+Your server address, secure key and extension data are retained. Agent identity
+variables and the pinned plugin are unchanged; this update does not need a
+plugin reinstall or agent restart. Connection management needs optional
+`sessions:write`, and registration decisions need `sessions:approve`.
+
+Use **Manage sessions and groups** for group creation, naming, colors, ordering,
+session assignment and session logs. The attention banner opens native pending
+registrations directly. You can choose a registration’s agent/session, group and
+tags; granting existing history still requires an explicit acknowledgement.
+
+Bulk tools can mark selected threads or all server-search matches read/unread,
+or archive them with or without declining open questions. Actions keep their
+observed message/snapshot boundary, allow five-second Undo, and support at most
+500 threads. Changed result counts are refused instead of retried.
+
+Passkeys, API keys, voice/dictation, notifications, server settings and server
+saved drafts remain in the authenticated browser because upstream excludes API
+keys. Contextual buttons open the exact settings, session or thread page.
 
 ## Updating from 3.0.0
 
@@ -98,41 +121,45 @@ The operator API key is never part of this environment. Existing sessions keep
 their environment and loaded plugin until restarted. Plugin setup does not enable
 agent queues or send prompts to agents.
 
-### Optional local server
+### Included local server
 
-The local server controls follow [Agention 0.9.0’s CLI contract](https://github.com/WayfarerLabs/agention/blob/v0.9.0/docs/operator-guide.md).
-Allow Programs, then check Node.js **24 or later** and npm. **Install server**
-installs exactly `@wayfarerlabs/agention@0.9.0` under the extension’s private
-`server/` prefix, checks its version, and waits for an explicit **Start server**.
-It never installs globally. Every resolved native command has its own approval;
-a denied or failed step stops the sequence.
+The package includes the exact published **@wayfarerlabs/agention 0.9.0** server
+and web UI, embedded in the component. It downloads no server package at runtime
+and runs no npm command. Node.js **24 or later** must already be installed.
+The [vendoring receipt](https://github.com/pitwalls/pitwall-agention/blob/v4.1.0/vendor/agention-server.json)
+records the published archive and every member hash. `NOTICE` retains the upstream
+MIT license and third-party notices. Reproduce the pinned import with
+`python3 scripts/vendor-server.py`.
 
-Set **Server address** to the public HTTPS domain used for passkeys, and the
-local listener to a loopback IP and port (default `127.0.0.1:8080`). Publish that
-listener through your reverse proxy or Tailscale Serve. Readiness checks use the
-public `/api/web/session` endpoint: the upstream server validates the public Host
-header, so merely answering on localhost does not establish readiness.
+**Start included server** checks Node, verifies/materializes the 19 distribution
+files into the extension's private `files/server/agention-0.9.0/` directory,
+checks the official CLI version and requests a managed process. Files are prepared
+only while stopped. Every exact command has its own Programs approval; denied or
+failed checks stop the sequence. Database and secure key are preserved.
 
-Programs supervises the process and retries crashes after 1, 5 and 30 seconds.
-An explicit start is remembered in private storage and resumes when the extension
-is enabled again with Programs allowed. **Stop server** clears that choice. Off,
-permission revocation, update, removal and quitting Pitwall stop managed processes.
-If the listener already belongs to another process, Setup reports **Running
-elsewhere**; **Stop monitoring** leaves that process alone. First sign-in is
-unavailable for an external process.
+The upstream [origin contract](https://github.com/WayfarerLabs/agention/blob/v0.9.0/packages/api/src/origin.ts)
+requires HTTPS, including for local passkeys. `https://localhost:8443` is valid
+with a trusted certificate; plain HTTP and IP origins are not. A public domain
+is optional. Readiness checks use public `/api/web/session` without cookies or
+an API key. Secure local certificate provisioning is being integrated before
+this follow-up release is published.
 
-For a server started here without an operator, **Open first sign-in** runs the
-private-output passkey command and opens the expected one-time URL directly in
-your browser. The URL never enters tile state, rendering, saved data or Pitwall’s
-Log. The separate browser permission is required. The command includes the
-upstream first-operator guard, so an existing operator’s passkeys and API keys
-cannot be replaced by this flow. Finish sign-in and create the operator API key
-in the browser, then save it in the secure field above.
+Programs supervises the process and retries crashes. Start is remembered in
+private storage and resumes when enabled with Programs allowed. **Stop server**
+clears that choice. Permission revocation, disabling/removal and quitting Pitwall
+stop managed processes. An occupied listener is reported as **Running elsewhere**;
+local first-sign-in commands cannot issue credentials for that external process.
 
-The upstream database remains `agention.db` in the extension data folder;
-installation uses its separate `server/` prefix. Tests use fake Programs outputs
-and a virtual clock for install, denial, version checks, supervision, external
-listeners, resume and private sign-in. They run no Node/npm or real server.
+For a server started here without an operator, **Set up first sign-in** uses the
+official private-output passkey-link command and opens its expected one-use URL
+directly in the browser. That URL is never rendered, stored or logged. The
+upstream first-operator guard prevents replacing an existing operator. API keys
+are created through authenticated browser settings; upstream provides no API-key
+bootstrap CLI. The extension never reads the credential database.
+
+The upstream database remains `agention.db` in the extension data folder, outside
+the versioned distribution. Runtime tests use fake Programs and isolated storage,
+with no Node process, real browser or production credentials.
 
 ## Standalone development and releases
 
@@ -151,4 +178,4 @@ The manual package workflow produces an unsigned `.pwtile`, SHA-256 and source/S
 commit records. An operator downloads and checks it, signs it locally with
 `pitwall-cli extension sign <file.pwtile> --key <private-key>`, and releases the
 package and `.pwsig` together. Never add private keys or passwords to this repo.
-Use `pitwall-cli extension publish` only after the release exists. The Apache-2.0 license ships with the package.
+Use `pitwall-cli extension publish` only after the release exists. The Apache-2.0 extension license and bundled server MIT/third-party NOTICE ship with the package.
