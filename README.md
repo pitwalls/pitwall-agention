@@ -148,7 +148,8 @@ Programs supervises the process and retries crashes. Start is remembered in
 private storage and resumes when enabled with Programs allowed. **Stop server**
 clears that choice. Permission revocation, disabling/removal and quitting Pitwall
 stop managed processes. An occupied listener is reported as **Running elsewhere**;
-local first-sign-in commands cannot issue credentials for that external process.
+**Stop monitoring** leaves that external process alone, and local first-sign-in
+commands cannot issue credentials for it.
 
 For a server started here without an operator, **Set up first sign-in** uses the
 official private-output passkey-link command and opens its expected one-use URL

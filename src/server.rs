@@ -228,7 +228,7 @@ impl Inbox {
             }
             cx.notify();
         });
-        match answer { Ok(id) => self.local_server.probe = Some(id), Err(_) => self.local_problem("Allow network access to the public server address below, then check it again.") }
+        match answer { Ok(id) => self.local_server.probe = Some(id), Err(_) => self.local_problem("Allow network access to the secure server address, then check it again.") }
     }
     pub(super) fn local_server_event(&mut self, event: &Event, cx: &mut Cx<Self>) -> bool {
         match event {
@@ -294,7 +294,7 @@ impl Inbox {
                 .child(button(if busy { "Preparing server…" } else { "Start included server" }).id("start-local").primary().disabled(!grant || busy).on_click(cx.listener(|t:&mut Inbox,_,cx| t.check_local(Intent::Start,cx))));
             if busy {panel=panel.child(button("Cancel preparation").id("stop-local").small().on_click(cx.listener(|t:&mut Inbox,_,cx|t.stop_local(cx))));}
         } else {
-            panel=panel.child(button("Stop server").id("stop-local").small().disabled(!grant).on_click(cx.listener(|t:&mut Inbox,_,cx|t.stop_local(cx))))
+            panel=panel.child(button(if self.local_server.pid.is_none() {"Stop monitoring"}else{"Stop server"}).id("stop-local").small().disabled(!grant).on_click(cx.listener(|t:&mut Inbox,_,cx|t.stop_local(cx))))
                 .child(button("Refresh status").id("check-local-address").small().disabled(self.local_server.probe.is_some()).on_click(cx.listener(|t:&mut Inbox,_,cx|{t.local_server.probes=0;t.probe_local(cx);})));
         }
         panel.into_any()
