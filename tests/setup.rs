@@ -130,3 +130,11 @@ fn initial_setup_keeps_scopes_once_and_connected_web_settings_have_verified_rout
  for section in ["passkeys","voice","notifications"]{assert!(tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenBrowser{url}if url.as_str()==format!("https://operator.example/settings/{section}"))));}
  assert!(!fake.state.lock().unwrap().requests.iter().any(|(_,url,_)|url.contains("/api/web/")));
 }
+#[test]
+fn optional_setup_panels_open_and_close_without_replacing_the_primary_flow(){
+ let fake=Arc::new(Operator::default());let mut tile=configured(fake).secret("apiKey","test-operator-key").setup();
+ tile.wait_for_text("Your inbox is connected to this server.",Duration::from_secs(3));
+ let open=|tile:&pitwall_extension_test::Session|matches!(tile.find_key("setup-more").unwrap().node.element,Element::Disclosure(ref d) if d.open);
+ assert!(!open(&tile));tile.toggle("setup-more");assert!(open(&tile));tile.toggle("setup-more");assert!(!open(&tile));
+ assert!(tile.find_key("open-inbox").is_some());
+}

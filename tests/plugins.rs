@@ -10,12 +10,12 @@ fn plugin(program:&str,stdout:&str)->Harness {
 #[test]
 fn finds_only_the_exact_installed_plugin_and_reports_version_and_disabled_state() {
     for (provider, json) in [
-        ("claude", r#"[{"id":"agention@agention","version":"0.9.0","enabled":true}]"#),
-        ("codex", r#"{"installed":[{"pluginId":"agention@agention","version":"0.9.0","installed":true,"enabled":true}]}"#),
+        ("claude", r#"[{"id":"agention@agention","version":"0.9.1","enabled":true}]"#),
+        ("codex", r#"{"installed":[{"pluginId":"agention@agention","version":"0.9.1","installed":true,"enabled":true}]}"#),
     ] {
         let mut tile = plugin(provider,json).setup();
     tile.click_key("setup-agents"); tile.click_key(&format!("plugin-{provider}-check"));
-        tile.wait_for_text("Agention 0.9.0 is installed",Duration::from_secs(3));
+        tile.wait_for_text("Agention 0.9.1 is installed",Duration::from_secs(3));
         assert_eq!(tile.programs_run()[0].args,["plugin","list","--json"]);
         assert_eq!(tile.program_approvals().len(),1);
     }
@@ -23,7 +23,7 @@ fn finds_only_the_exact_installed_plugin_and_reports_version_and_disabled_state(
     tile.click_key("setup-agents");
     tile.click_key("plugin-claude-check");tile.wait_for_text("but disabled",Duration::from_secs(3));
     assert!(tile.text_snapshot().contains("pinned release"));
-    let mut tile=plugin("codex",r#"{"installed":[{"pluginId":"other-agention@agention","version":"0.9.0","installed":true,"enabled":true}]}"#).setup();
+    let mut tile=plugin("codex",r#"{"installed":[{"pluginId":"other-agention@agention","version":"0.9.1","installed":true,"enabled":true}]}"#).setup();
     tile.click_key("setup-agents");
     tile.click_key("plugin-codex-check");tile.wait_for_text("Agention is not installed",Duration::from_secs(3));
 }
@@ -32,10 +32,10 @@ fn fresh_install_is_pinned_and_each_line_is_approved_without_a_shell() {
     for provider in ["claude","codex"] {
         let mut tile=plugin(provider,"[]").setup();
     tile.click_key("setup-agents");tile.click_key(&format!("plugin-{provider}-install"));
-        tile.wait_for_text("Agention 0.9.0 installed",Duration::from_secs(3));
+        tile.wait_for_text("Agention 0.9.1 installed",Duration::from_secs(3));
         let lines:Vec<_>=tile.programs_run().iter().map(|p|p.args.clone()).collect();
-        let expected=if provider=="claude" {vec![vec!["plugin","marketplace","add","WayfarerLabs/agention#v0.9.0"],vec!["plugin","install","agention@agention"]]}
-        else {vec![vec!["plugin","marketplace","add","WayfarerLabs/agention","--ref","v0.9.0"],vec!["plugin","add","agention@agention"]]};
+        let expected=if provider=="claude" {vec![vec!["plugin","marketplace","add","WayfarerLabs/agention#v0.9.1"],vec!["plugin","install","agention@agention"]]}
+        else {vec![vec!["plugin","marketplace","add","WayfarerLabs/agention","--ref","v0.9.1"],vec!["plugin","add","agention@agention"]]};
         assert_eq!(lines,expected);assert_eq!(tile.program_approvals().len(),2);
     }
 }
@@ -44,7 +44,7 @@ fn replace_removes_the_marketplace_before_adding_the_pin_and_remove_uses_plugin_
     for provider in ["claude","codex"] {
         let mut tile=plugin(provider,"[]").setup();
     tile.click_key("setup-agents");tile.click_key(&format!("plugin-{provider}-replace"));
-        tile.wait_for_text("Agention 0.9.0 installed",Duration::from_secs(3));
+        tile.wait_for_text("Agention 0.9.1 installed",Duration::from_secs(3));
         assert_eq!(tile.programs_run().len(),3);assert_eq!(tile.program_approvals().len(),3);
         assert_eq!(tile.programs_run()[0].args,["plugin","marketplace","remove","agention"]);
         tile.click_key(&format!("plugin-{provider}-remove"));tile.wait_for_text("Agention removed",Duration::from_secs(3));
@@ -84,7 +84,7 @@ fn agent_environment_uses_identity_templates_and_never_the_operator_key() {
 #[test]
 fn guided_connect_checks_then_installs_missing_plugin_with_one_action(){
  let mut tile=plugin("claude","[]").setup();tile.click_key("setup-agents").click_key("plugin-claude-connect");
- tile.wait_for_text("Agention 0.9.0 installed",Duration::from_secs(3));
+ tile.wait_for_text("Agention 0.9.1 installed",Duration::from_secs(3));
  assert_eq!(tile.programs_run().len(),3);assert_eq!(tile.program_approvals().len(),3);
  assert_eq!(tile.programs_run()[0].args,["plugin","list","--json"]);
  assert_eq!(tile.programs_run()[2].args,["plugin","install","agention@agention"]);

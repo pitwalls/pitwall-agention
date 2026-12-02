@@ -83,7 +83,7 @@ impl Inbox {
                     })),
             )
             .child(
-                disclosure("Details", !self.compose.detail.is_empty()).child(
+                self.section("compose-details","Details",!self.compose.detail.is_empty(),cx).child(
                     input("compose-detail")
                         .multiline()
                         .rows(3)

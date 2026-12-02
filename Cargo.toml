@@ -14,7 +14,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # Public SDK; update its revision together with .pitwall-sdk-rev and the test harness.
-pitwall-extension = { git = "https://github.com/pitwalls/pitwall", rev = "8006f85652110e870242ddd1c13e97011c9f91d1" }
+pitwall-extension = { git = "https://github.com/pitwalls/pitwall", rev = "756979bbc160827bffa368e9950fedfd16e0f653" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -23,7 +23,7 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 # Runs the built tile.wasm in Pitwall's own tile runtime (tests/).
-pitwall-extension-test = { git = "https://github.com/pitwalls/pitwall", rev = "8006f85652110e870242ddd1c13e97011c9f91d1" }
+pitwall-extension-test = { git = "https://github.com/pitwalls/pitwall", rev = "756979bbc160827bffa368e9950fedfd16e0f653" }
 serde_json = "1"
 
 # Small and quick to load: Pitwall compiles the component on first start.

@@ -20,7 +20,12 @@ Agention 0.9 removes the agent API and every `/api/operator` route. Extension
 Missing keys make no authenticated request. Old servers, incompatible API
 versions, expired keys, missing scopes and network refusals have distinct states.
 
-The included server and optional plugin installation pin upstream 0.9.0.
+Extension 4.1 requires Pitwall 0.9.2 or later for native local HTTPS provisioning.
+The included server and optional plugin installation pin upstream 0.9.1.
+The 0.9.1 patch, commit `ac6e07cec7bab8dab8f71dcb5daa17c4fbab8f3d`,
+was re-audited December 2. It retains API 10, bridge/CLI/origin/auth contracts
+and fixes removed voice-key erasure plus web unread/picker/snapshot bugs.
+The bundled distribution includes those fixes; existing API 10 servers remain compatible.
 Existing sessions need restart only after changing their plugin/environment;
 updating 4.0 to 4.1 alone does not require a restart.
 The stable `pitwall` agent namespace and each Pitwall agent's persistent ID as
@@ -52,8 +57,9 @@ expose account home directories to the extension.
 | Registration mapping — Added in 4.1 | Native choice of agent/session names plus optional group/tags. Existing-history acknowledgement resets when identity changes. Group/tag changes additionally need sessions:write. |
 | Bulk thread actions — Added in 4.1 | Native selection or all server-search matches, read/unread/archive/decline-and-archive, five-second Undo and maximum 500 threads. Matching actions carry the server as_of/expected guard; selected actions retain their observed through values. Refusals and uncertain outcomes are not automatically replayed. |
 | Agent-owned status/topic writes | Upstream only allows the requesting session’s signed credential to report status or set topics; an operator API key or browser session cannot do so. Read-only status/topic data remains visible. |
+| Bundled local server — Added in 4.1 | Exact pinned upstream distribution, native current-user localhost trust approval, Node 24 check, managed TLS start/stop/status, private first-sign-in and explicit official add-passkey recovery. Private CA/server keys remain host-owned. Linux/independent browser trust stores stay visibly unsupported with an existing HTTPS alternative. |
 | API keys, passkeys, Settings, device push notifications, dictation and server drafts | Upstream explicitly forbids API-key calls for these operations. Use the signed-in Agention web UI; the extension never attempts to bypass that boundary. |
-| Local server setup | **Added in 4.1:** bundled pinned server/web distribution, verified private materialization, guided Node24/start/status/stop/sign-in flow. No npm runtime install. Exact-command approvals and first-operator guard remain explicit. |
+| Local server setup | **Added in 4.1:** bundled pinned server/web distribution, verified private materialization, guided Node 24/start/status/stop/sign-in flow. No npm runtime install. Exact-command approvals and first-operator guard remain explicit. |
 | CLI plugin setup | Optional, pinned Claude Code/Codex default-profile install/check/remove. New environment values apply only to newly started agents. |
 
 **Coverage is explicit, not a claim that every web feature is reimplemented.**

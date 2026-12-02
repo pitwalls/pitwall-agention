@@ -9,8 +9,8 @@ answer history and attachment links.
 Filter titles or agents, switch between unread, pending, settled and archived
 threads, mark read/unread, and settle a thread with a reply.
 
-Extension **4.1.0** requires **Pitwall 0.9.0 or later** and **Agention 0.9.0
-with general API 10**. The included server and optional agent plugins are pinned to 0.9.0.
+Extension **4.1.0** requires **Pitwall 0.9.2 or later** and **Agention 0.9.0
+with general API 10**. The included server and optional agent plugins are pinned to 0.9.1.
 See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/v4.1.0/docs/upstream-compatibility.md) for tested
 native coverage and features that open in Agention’s web UI. Native tools include message search and filters, saved views, tags, registration
 approval/rejection/revocation, and bounded project-file transfers.
@@ -99,7 +99,7 @@ The environment permission supplies connection and identity variables to new
 agents; it does not install plugins into every profile.
 
 Setup checks Claude Code and Codex through their documented `plugin list --json`
-commands. Install pins Agention's marketplace to **v0.9.0**, then installs
+commands. Install pins Agention's marketplace to **v0.9.1**, then installs
 `agention@agention`. If the plugin is already detected, Install replaces that
 marketplace first. **Replace marketplace and install** also handles a marketplace
 left at another release without an installed plugin; it removes the marketplace's
@@ -108,7 +108,7 @@ through its CLI. Every exact line needs Pitwall's Programs approval, and a denie
 or failed line stops the sequence. No shell or provider configuration-file editing
 is involved.
 
-The plugin commands follow [Agention 0.9.0's operator guide](https://github.com/WayfarerLabs/agention/blob/v0.9.0/docs/operator-guide.md),
+The plugin commands follow [Agention 0.9.1's operator guide](https://github.com/WayfarerLabs/agention/blob/v0.9.1/docs/operator-guide.md),
 with plugin-list schemas from [Claude Code's command reference](https://code.claude.com/docs/en/plugins/cli-reference)
 and [Codex's CLI implementation](https://github.com/openai/codex/blob/main/codex-rs/cli/src/plugin_cmd.rs).
 An absent CLI or unsupported list format produces a useful state instead of
@@ -123,7 +123,7 @@ agent queues or send prompts to agents.
 
 ### Included local server
 
-The package includes the exact published **@wayfarerlabs/agention 0.9.0** server
+The package includes the exact published **@wayfarerlabs/agention 0.9.1** server
 and web UI, embedded in the component. It downloads no server package at runtime
 and runs no npm command. Node.js **24 or later** must already be installed.
 The [vendoring receipt](https://github.com/pitwalls/pitwall-agention/blob/v4.1.0/vendor/agention-server.json)
@@ -132,7 +132,7 @@ MIT license and third-party notices. Reproduce the pinned import with
 `python3 scripts/vendor-server.py`.
 
 **Start included server** checks Node, verifies/materializes the 19 distribution
-files into the extension's private `files/server/agention-0.9.0/` directory,
+files into the extension's private `files/server/agention-0.9.1/` directory,
 checks the official CLI version and requests a managed process. Files are prepared
 only while stopped. Every exact command has its own Programs approval; denied or
 failed checks stop the sequence. Database and secure key are preserved.
@@ -141,8 +141,24 @@ The upstream [origin contract](https://github.com/WayfarerLabs/agention/blob/v0.
 requires HTTPS, including for local passkeys. `https://localhost:8443` is valid
 with a trusted certificate; plain HTTP and IP origins are not. A public domain
 is optional. Readiness checks use public `/api/web/session` without cookies or
-an API key. Secure local certificate provisioning is being integrated before
-this follow-up release is published.
+an API key. **Set up on this computer** guides you through native localhost trust,
+starting the included server, browser sign-in and saving the API key. You do not
+enter certificate paths or install a server package. Pitwall asks before changing
+your current-user certificate trust; private keys never enter the extension.
+
+macOS user Keychain and Windows current-user Root trust are supported. Unsupported
+browser stores (including the current Linux backend) keep setup visibly unfinished
+with an existing HTTPS server alternative. Browser-specific independent certificate
+stores may need their own operator-managed trust. Normal chain/hostname checks
+remain enabled, and extension HTTP trust belongs only to the owned running server
+at its exact localhost port. Manage → Programs includes **Remove local HTTPS trust**;
+that removes the exact CA/private identity while keeping the database and saved keys.
+
+Existing connections are retained separately when selecting the local server. The
+new local connection starts without the old server's key. New local agents inherit
+the reviewed public CA only after agent integration is allowed; existing profile
+certificate roots are kept, and existing agents need a restart after changing this
+connection or certificate environment.
 
 Programs supervises the process and retries crashes. Start is remembered in
 private storage and resumes when enabled with Programs allowed. **Stop server**
@@ -156,7 +172,11 @@ official private-output passkey-link command and opens its expected one-use URL
 directly in the browser. That URL is never rendered, stored or logged. The
 upstream first-operator guard prevents replacing an existing operator. API keys
 are created through authenticated browser settings; upstream provides no API-key
-bootstrap CLI. The extension never reads the credential database.
+bootstrap CLI. The extension never reads the credential database. If a preserved
+operator's passkeys belong to a previous server address, **Cannot sign in at this
+local address?** offers the official local add-passkey command with exact native
+approval. It preserves existing passkeys and API keys and opens the one-use link
+privately; it is available only for this extension's owned local server.
 
 The upstream database remains `agention.db` in the extension data folder, outside
 the versioned distribution. Runtime tests use fake Programs and isolated storage,
@@ -180,3 +200,9 @@ commit records. An operator downloads and checks it, signs it locally with
 `pitwall-cli extension sign <file.pwtile> --key <private-key>`, and releases the
 package and `.pwsig` together. Never add private keys or passwords to this repo.
 Use `pitwall-cli extension publish` only after the release exists. The Apache-2.0 extension license and bundled server MIT/third-party NOTICE ship with the package.
+
+
+Native dark/light screenshots use isolated fake API fixtures. From the source checkout, reproduce them on
+macOS with `python3 scripts/native-screenshots.py --pitwall /path/to/pitwall`.
+This creates a temporary SDK-pinned host checkout and never changes live accounts,
+OS trust, installed extensions or agent/plugin configuration.

@@ -61,7 +61,7 @@ impl Inbox {
         }
         if let Some(preview) = self.advanced.preview.clone() {
             p = p.child(
-                disclosure("Attachment text preview (first 64 KiB)", true)
+                self.section("attachment-text-preview","Attachment text preview (first 64 KiB)",true,cx)
                     .child(text(preview).text_sm()),
             );
         }

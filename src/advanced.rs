@@ -197,7 +197,7 @@ impl Inbox {
             );
         }
         panel = panel
-            .child(disclosure("More filters", false).child(inputs))
+            .child(self.section("search-more-filters","More filters",false,cx).child(inputs))
             .child(
                 h_flex()
                     .gap_2()
@@ -220,11 +220,11 @@ impl Inbox {
                             })),
                     ),
             )
-            .child(disclosure("Bulk thread actions",false).child(self.render_bulk(cx)))
-            .child(disclosure("Saved views", false).child(self.render_views(cx)))
+            .child(self.section("bulk-tools","Bulk thread actions",false,cx).child(self.render_bulk(cx)))
+            .child(self.section("saved-views","Saved views",false,cx).child(self.render_views(cx)))
             .child(button("Manage sessions and groups").id("manage-connections").on_click(cx.listener(|t:&mut Inbox,_,cx|t.open_management("sessions",cx))))
             .child(button("Review registrations").id("load-registrations").on_click(cx.listener(|t:&mut Inbox,_,cx|t.open_management("registrations",cx))))
-            .child(disclosure("Tags", false).child(self.render_tags(cx)))
+            .child(self.section("manage-tags","Tags",false,cx).child(self.render_tags(cx)))
             .children(
                 self.advanced
                     .notice

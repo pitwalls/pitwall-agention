@@ -1,7 +1,7 @@
 //! Provider plugins use their documented CLIs, with host approval per line.
 use super::*;
 
-const PIN: &str = "0.9.0";
+const PIN: &str = "0.9.1";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Provider { Claude, Codex }
 impl Provider {
@@ -25,8 +25,8 @@ impl Plugins {
         let args = match step {
             Step::Check | Step::GuidedCheck => vec!["plugin", "list", "--json"],
             Step::Reset => vec!["plugin", "marketplace", "remove", "agention"],
-            Step::Marketplace if provider == Provider::Claude => vec!["plugin", "marketplace", "add", "WayfarerLabs/agention#v0.9.0"],
-            Step::Marketplace => vec!["plugin", "marketplace", "add", "WayfarerLabs/agention", "--ref", "v0.9.0"],
+            Step::Marketplace if provider == Provider::Claude => vec!["plugin", "marketplace", "add", "WayfarerLabs/agention#v0.9.1"],
+            Step::Marketplace => vec!["plugin", "marketplace", "add", "WayfarerLabs/agention", "--ref", "v0.9.1"],
             Step::Install if provider == Provider::Claude => vec!["plugin", "install", "agention@agention"],
             Step::Install => vec!["plugin", "add", "agention@agention"],
             Step::Remove if provider == Provider::Claude => vec!["plugin", "uninstall", "agention@agention"],
@@ -86,6 +86,7 @@ impl Inbox {
         let mut section = v_flex().id("plugins").gap_2().child(divider()).child(text("Agent plugins").font_semibold())
             .child(text("These controls manage the default Claude Code and Codex profiles. Named Pitwall profiles need their own plugin setup.").text_sm().text_color(Token::Text2))
             .child(text("Choose the agent you use. Pitwall checks its connection plugin and offers each required command for approval.").text_sm().text_color(Token::Text2));
+        if self.local_https_ready(){section=section.child(text("This local server connects agents running on this computer. Remote agents need an existing HTTPS server.").text_sm().text_color(Token::Text2));}
         for provider in [Provider::Claude, Provider::Codex] {
             let row = self.plugins.row(provider);
             let busy = row.busy; let present = row.installed;
@@ -94,7 +95,7 @@ impl Inbox {
                 .child(text(provider.label()).font_semibold())
                 .child(text(message).text_sm().text_color(Token::Text2))
                 .child(button(format!("Connect {}",provider.label())).id(format!("plugin-{}-connect",provider.key())).primary().disabled(busy).on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.plugins.run(provider,Step::GuidedCheck);cx.notify();})))
-                .child(disclosure("Manage plugin",false).child(h_flex().gap_2().child(button("Check").id(format!("plugin-{}-check", provider.key())).small().disabled(busy)
+                .child(self.section(&format!("plugin-{}-manage",provider.key()),"Manage plugin",false,cx).child(h_flex().gap_2().child(button("Check").id(format!("plugin-{}-check", provider.key())).small().disabled(busy)
                     .on_click(cx.listener(move |t: &mut Inbox, _, cx| { t.plugins.run(provider, Step::Check); cx.notify(); })))
                     .child(button(format!("Install {PIN}")).id(format!("plugin-{}-install", provider.key())).small().disabled(busy)
                         .on_click(cx.listener(move |t: &mut Inbox, _, cx| { t.plugins.run(provider, if present { Step::Reset } else { Step::Marketplace }); cx.notify(); })))

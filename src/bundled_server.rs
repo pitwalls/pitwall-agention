@@ -2,9 +2,9 @@
 use pitwall_extension::files::{self,Root};
 use sha2::{Digest,Sha256};
 include!("bundled_server_files.rs");
-pub const VERSION:&str="0.9.0";
-pub const PREFIX:&str="server/agention-0.9.0";
-pub const ENTRY:&str="{data}/files/server/agention-0.9.0/dist/agention.js";
+pub const VERSION:&str="0.9.1";
+pub const PREFIX:&str="server/agention-0.9.1";
+pub const ENTRY:&str="{data}/files/server/agention-0.9.1/dist/agention.js";
 /// Bounded digest work per event; largest member is below the SDK's 8 MiB cap.
 /// Only immutable versioned distribution members are written, never the DB.
 #[derive(Default)]
@@ -27,5 +27,5 @@ impl Preparation {
 }
 #[cfg(test)]mod tests{
  use super::*;
- #[test]fn pinned_distribution_fits_public_sdk_limits_and_keeps_licenses(){assert_eq!(FILES.len(),19);assert_eq!(FILES.iter().map(|(_,bytes,_)|bytes.len()).sum::<usize>(),10308934);assert!(FILES.iter().all(|(_,bytes,_)|bytes.len()<=8*1024*1024));assert!(FILES.iter().any(|(name,_,_)|*name=="LICENSE"));assert!(FILES.iter().any(|(name,_,_)|*name=="dist/THIRD-PARTY-NOTICES.txt"));for(_,bytes,hash)in FILES{assert_eq!(format!("{:x}",Sha256::digest(bytes)),*hash);}}
+ #[test]fn pinned_distribution_fits_public_sdk_limits_and_keeps_licenses(){assert_eq!(FILES.len(),19);assert_eq!(FILES.iter().map(|(_,bytes,_)|bytes.len()).sum::<usize>(),10311077);assert!(FILES.iter().all(|(_,bytes,_)|bytes.len()<=8*1024*1024));assert!(FILES.iter().any(|(name,_,_)|*name=="LICENSE"));assert!(FILES.iter().any(|(name,_,_)|*name=="dist/THIRD-PARTY-NOTICES.txt"));for(_,bytes,hash)in FILES{assert_eq!(format!("{:x}",Sha256::digest(bytes)),*hash);}}
 }

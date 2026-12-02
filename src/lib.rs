@@ -3,6 +3,7 @@ mod model;
 mod setup;
 mod plugins;
 mod server;
+mod local_https;
 mod bundled_server;
 mod advanced;
 mod attachments;
@@ -26,11 +27,13 @@ struct Inbox {
     bulk: bulk::Bulk,
     server: String,
     local_server: server::LocalServer,
+    local_https: local_https::LocalHttps,
     server_state: ServerState,
     setup_notice: Option<String>,
     setup_flow: setup::Flow,
     setup_plugins: bool,
     setup_connection: bool,
+    disclosures:BTreeMap<String,bool>,
     attention: Attention,
     widths: BTreeMap<String, f32>,
     generation: u64,
@@ -69,6 +72,7 @@ impl Tile for Inbox {
         self.plugins.event(event);
         if matches!(event, Event::ProgramFinished(_)) { cx.notify(); }
         if matches!(event, Event::SettingsChanged(_) | Event::GrantsChanged(_)) { self.plugins.environment(); }
+        if self.local_https_event(event,cx) { return; }
         if self.local_server_event(event, cx) { return; }
         match event {
             Event::SettingsChanged(_) | Event::SecretChanged { .. } | Event::GrantsChanged(_) => { self.restart(cx); cx.notify(); },
@@ -153,7 +157,7 @@ impl Tile for Inbox {
                             .child(button("Save to project").id(format!("save-file-{seq}-{}",attachment.name)).small().disabled(attachment.missing).on_click(cx.listener(move|t:&mut Inbox,_,cx|t.fetch_attachment(save_view.clone(),save_key.clone(),seq,save_name.clone(),true,cx)))));
                     }
                     if !message.text.is_empty() { right = right.child(markdown(message.text)); }
-                    if !message.detail.is_empty() { right = right.child(disclosure("Details", false).child(markdown(message.detail))); }
+                    if !message.detail.is_empty() { right = right.child(self.section(&format!("message-detail-{}-{}",key.number,message.seq),"Details",false,cx).child(markdown(message.detail))); }
                     for ask in message.asks {
                         if !ask.open {
                             let result = ask.answer.map(|a| if a.declined { "Declined".into() } else { [a.labels.join(", "), a.text.unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ") }).or_else(|| ask.withdrawal.map(|w| format!("Withdrawn: {}", w.reason))).unwrap_or_else(|| "Closed".into());
@@ -192,7 +196,7 @@ impl Tile for Inbox {
                 let settle_key = key.clone();
                 let web_thread=format!("{}/t/{}",self.server,key.number);
                 right=right.child(button("Web drafts and dictation").id("web-thread-tools").small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_browser(web_thread.clone());cx.notify();})));
-                right = right.child(disclosure("Attachments", false).child(self.render_files(view, &key, cx)));
+                right = right.child(self.section("thread-files","Attachments",false,cx).child(self.render_files(view, &key, cx)));
                 right = right.child(checkbox("Settle with this reply").id("settle-reply").checked(self.settle_reply.get(&key).copied().unwrap_or(false)).disabled(detail.thread.open_asks.count > 0)
                     .on_change(cx.listener(move |t: &mut Inbox, on: &bool, cx| { t.settle_reply.insert(settle_key.clone(), *on); cx.notify(); })))
                     .child(input("reply").multiline().rows(3).placeholder("Reply to this thread").value(self.drafts.get(&id).cloned().unwrap_or_default())

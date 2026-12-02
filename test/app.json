@@ -154,6 +154,14 @@
             "The server is included in this extension."
           ],
           "shot": "setup-first-install"
+        },
+        {
+          "click": "setup-local",
+          "see": [
+            "Secure this local server",
+            "Pitwall creates a private localhost certificate"
+          ],
+          "shot": "setup-local-https"
         }
       ]
     },

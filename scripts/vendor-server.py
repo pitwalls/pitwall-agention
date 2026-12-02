@@ -9,10 +9,10 @@ import tarfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.9.0'
-URL = 'https://registry.npmjs.org/@wayfarerlabs/agention/-/agention-0.9.0.tgz'
-SHA256 = '75e25351d237014cfeeb95d4ab03ca8796ac140075c4d77c4f34f51a3fe4f807'
-SHA512 = 'OV1TY0BjWFsVX0Cra4yyztkR/yAUN2yzegvqeqP3sOmjxh6g1ZYuZaho7+SjlzwNE4xhyI+dGLNootGZvBLAxQ=='
+VERSION = '0.9.1'
+URL = 'https://registry.npmjs.org/@wayfarerlabs/agention/-/agention-0.9.1.tgz'
+SHA256 = '8f75785eb400fc5d3d2ce7b288ee4a60f620ee9957b6cf684011b317b8115610'
+SHA512 = 'g6T2zvsQvVpmSUCi5rxKum0aoIai0WKJhJsi0/ABEbiifYgFCYFWZdfr8Mk1CRqddgoX9bXG5aEAUYORMHOTuA=='
 
 def main():
     with urllib.request.urlopen(URL, timeout=30) as response:
@@ -37,7 +37,7 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(contents)
             files.append({'path': name, 'bytes': len(contents), 'sha256': hashlib.sha256(contents).hexdigest()})
-    assert len(files) == 19 and sum(f['bytes'] for f in files) == 10308934
+    assert len(files) == 19 and sum(f['bytes'] for f in files) == 10311077
     files.sort(key=lambda f: f['path'])
     receipt = {'package': '@wayfarerlabs/agention', 'version': VERSION, 'url': URL, 'archiveSha256': SHA256,
                'npmIntegrity': 'sha512-' + SHA512, 'license': 'MIT', 'files': files}

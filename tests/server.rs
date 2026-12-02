@@ -2,20 +2,20 @@
 mod fake;
 use std::{sync::Arc,time::Duration};
 use pitwall_extension_test::{Approval,Harness,ProgramOutput,Session,UiRequest};
-const ENTRY:&str="{data}/files/server/agention-0.9.0/dist/agention.js";
-const ORIGIN:&str="https://operator.example";
+const ENTRY:&str="{data}/files/server/agention-0.9.1/dist/agention.js";
+const ORIGIN:&str="https://localhost:8443";
 const TOKEN:&str="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 fn output(exit:i32,stdout:&str,stderr:&str)->ProgramOutput{ProgramOutput{exit,stdout:stdout.into(),stderr:stderr.into()}}
 fn first_args()->[&'static str;8]{[ENTRY,"passkey-link","--data","{data}","--origin","{setting:server}","--operator-name","operator"]}
 fn harness()->Harness{
- Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server",ORIGIN).setting("listen","127.0.0.1:8080")
+ Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server",ORIGIN).setting("listen","127.0.0.1:8443")
  .grant("net").grant("programs").grant("show.browser")
  .respond(&format!("{ORIGIN}/api/web/session"),200,br#"{"operator_exists":false}"#.to_vec())
  .program_command("node",["--version"],output(0,"v24.22.1\n",""))
- .program_command("node",[ENTRY,"version"],output(0,"agention 0.9.0\n",""))
+ .program_command("node",[ENTRY,"version"],output(0,"agention 0.9.1\n",""))
  .program_command("node",first_args(),output(0,&format!("{ORIGIN}/link#token={TOKEN}\n"),""))
 }
-fn local(t:&mut Session){t.click_key("setup-back").click_key("setup-back").click_key("setup-local").click_key("setup-address-next");}
+fn local(t:&mut Session){t.click_key("setup-back").click_key("setup-back").click_key("setup-local").click_key("prepare-local-https");}
 fn start(t:&mut Session){local(t);t.click_key("start-local");t.wait_for_text("Continue to sign-in",Duration::from_secs(12));}
 fn runs(t:&Session,word:&str)->usize{t.programs_run().iter().filter(|p|p.args.iter().any(|a|a==word)).count()}
 #[test]fn start_prepares_included_distribution_without_npm_and_stop_persists(){
@@ -46,20 +46,24 @@ fn runs(t:&Session,word:&str)->usize{t.programs_run().iter().filter(|p|p.args.it
  assert!(t.text_snapshot().contains("Nothing was opened or kept"));assert!(!t.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenBrowser{..})));
 }
 #[test]fn elsewhere_server_cannot_mint_local_credentials(){
- let mut t=harness().program_elsewhere("127.0.0.1:8080").setup();start(&mut t);
- assert!(t.text_snapshot().contains("Running elsewhere"));t.click_key("setup-server-next");
- assert_eq!(runs(&t,"passkey-link"),0);assert!(t.find_key("first-local-sign-in").is_some());
- assert!(matches!(&t.find_key("first-local-sign-in").unwrap().node.element,pitwall_extension_test::Element::Button(b)if b.disabled));assert_eq!(runs(&t,"passkey-link"),0);
+ let mut t=harness().program_elsewhere("127.0.0.1:8443").setup();local(&mut t);t.click_key("start-local");t.advance(Duration::from_secs(12));assert!(t.text_snapshot().contains("Running elsewhere"));
+ assert!(t.find_key("setup-server-next").is_none());assert!(t.find_key("first-local-sign-in").is_none());assert_eq!(runs(&t,"passkey-link"),0);
 }
 #[test]fn persisted_start_recovers_and_permission_revocation_stops(){
  let mut t=harness().setup();start(&mut t);let before=runs(&t,"serve");t.reload();local(&mut t);
  t.wait_for_text("Continue to sign-in",Duration::from_secs(12));assert_eq!(runs(&t,"serve"),before+1);
  t.revoke("programs");assert!(t.text_snapshot().contains("Programs permission needed"));
 }
-#[test]fn http_address_is_rejected_before_any_runtime_commands(){
+#[test]fn local_setup_has_no_manual_certificate_or_server_address_chore(){
  let mut t=harness().setup();t.click_key("setup-back").click_key("setup-back").click_key("setup-local");
- t.enter_setting("server-field","http://127.0.0.1:8080").unwrap();t.click_key("setup-address-next");
- assert!(t.text_snapshot().contains("Use an HTTPS server address"));assert!(t.programs_run().is_empty());
+ assert!(t.find_key("server-field").is_none());assert!(t.find_key("prepare-local-https").is_some());assert!(t.programs_run().is_empty());
+ t.approve_local_https(Approval::Deny).click_key("prepare-local-https");
+ assert!(t.text_snapshot().contains("Local setup was declined"));assert!(t.programs_run().is_empty());assert!(t.find_key("start-local").is_none());
+}
+#[test]fn unsupported_browser_trust_keeps_step_unfinished_with_existing_server_alternative(){
+ let mut t=harness().setup();t.local_https_supported(false);local(&mut t);
+ assert!(t.text_snapshot().contains("Browser trust unavailable"));assert!(t.find_key("start-local").is_none());assert!(t.programs_run().is_empty());
+ t.click_key("local-use-existing");assert!(t.find_key("server-field").is_some());
 }
 #[test]fn guided_first_install_can_reach_connected_without_project_file_grants(){
  let fake=Arc::new(fake::Operator::default());let f=fake.clone();
@@ -85,4 +89,26 @@ fn runs(t:&Session,word:&str)->usize{t.programs_run().iter().filter(|p|p.args.it
  let mut t=harness().setup();start(&mut t);let checks=runs(&t,"version");
  t.crash_program("agention-server");t.advance(Duration::from_secs(1));
  t.wait_for_text("Continue to sign-in",Duration::from_secs(3));assert_eq!(runs(&t,"version"),checks);
+}
+
+#[test]fn preserved_operator_can_explicitly_add_local_passkey_without_reset_or_token_leak(){
+ let args=[ENTRY,"passkey-link","--data","{data}","--origin","{setting:server}"];
+ let mut t=harness().respond(&format!("{ORIGIN}/api/web/session"),200,br#"{"operator_exists":true}"#.to_vec()).program_command("node",args,output(0,&format!("{ORIGIN}/link#token={TOKEN}\n"),"")).setup();
+ start(&mut t);t.click_key("setup-server-next").toggle("local-signin-help").click_key("recover-local-sign-in");
+ let command=t.programs_run().iter().find(|p|p.args.iter().any(|a|a=="passkey-link")).unwrap();
+ assert!(command.private_output);assert!(!command.args.iter().any(|a|a=="--operator-name"));assert!(t.text_snapshot().contains("existing passkeys and API keys are kept"));
+ for value in [t.text_snapshot(),t.log_text(),format!("{:?}",t.ui_requests()),format!("{:?}",t.programs_run()),String::from_utf8_lossy(&t.save_state()).into_owned()]{assert!(!value.contains(TOKEN));}
+}
+
+#[test]fn each_new_start_revalidates_native_trust_instead_of_reusing_stale_ready_state(){
+ let mut t=harness().setup();start(&mut t);t.click_key("stop-local");let before=runs(&t,"serve");
+ t.approve_local_https(Approval::Deny).click_key("start-local");
+ assert!(t.text_snapshot().contains("Local setup was declined"));assert_eq!(runs(&t,"serve"),before);
+}
+#[test]fn missing_network_access_has_a_focused_native_action_before_start(){
+ let mut t=harness().setup();t.revoke("net");local(&mut t);
+ assert!(t.find_key("start-local").is_none());assert!(t.find_key("allow-local-net").is_some());assert!(t.programs_run().is_empty());
+ t.click_key("allow-local-net");assert!(t.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenPermission(name)if name=="net")));
+ assert!(t.find_key("start-local").is_none(),"opening native review never grants access");
+ t.grant("net").click_key("start-local");t.wait_for_text("Continue to sign-in",Duration::from_secs(12));assert_eq!(runs(&t,"serve"),1);
 }
