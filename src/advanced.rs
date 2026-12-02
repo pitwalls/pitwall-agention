@@ -16,6 +16,10 @@ pub(super) struct Advanced {
     pub busy: bool,
     pub preview: Option<String>,
     pub image_preview: Option<String>,
+    pub registration_agents:BTreeMap<u64,String>,
+    pub registration_sessions:BTreeMap<u64,String>,
+    pub registration_groups:BTreeMap<u64,String>,
+    pub registration_tags:BTreeMap<u64,String>,
 }
 impl Inbox {
     pub(super) fn advanced_query(&self) -> String {
@@ -52,7 +56,7 @@ impl Inbox {
             })
             .collect()
     }
-    fn current_view(&self) -> Value {
+    pub(super) fn current_view(&self) -> Value {
         let mut view = serde_json::Map::new();
         for (k, v) in &self.advanced.query {
             if v.is_empty() {
@@ -82,7 +86,7 @@ impl Inbox {
         }
         Value::Object(view)
     }
-    fn advanced_fetch(&mut self, path: String, body: Option<Value>, cx: &mut Cx<Self>) {
+    pub(super) fn advanced_fetch(&mut self, path: String, body: Option<Value>, cx: &mut Cx<Self>) {
         if self.advanced.busy {
             return;
         }
@@ -104,12 +108,15 @@ impl Inbox {
             match r {
                 Ok(r) if r.ok()=> {
                     if let Ok(v)=r.json::<Value>() {
+                        if let Some(id)=v["registration"]["id"].as_u64(){if let Some(row)=t.advanced.registrations.iter_mut().find(|r|r["id"]==id){*row=v["registration"].clone();}}
                         if let Some(rows)=v["registrations"].as_array(){if path.contains("cursor="){t.advanced.registrations.extend(rows.clone());}else{t.advanced.registrations=rows.clone();}t.advanced.registrations_next=v["next"].as_str().map(str::to_string);}
                         if let Some(rows)=v["views"].as_array(){t.advanced.views=rows.clone();}
                         if let Some(rows)=v["tags"].as_array(){t.advanced.tags=rows.clone();}
                     }
                     t.advanced.notice=Some(if writing {"Saved. Refresh a list to see changes."}else{"Loaded."}.into());
                     t.refresh(cx);t.load_attention(cx);
+                    if writing && path.starts_with("/api/saved-views"){t.advanced_fetch("/api/saved-views".into(),None,cx);}
+                    else if writing && (path.starts_with("/api/tags")||path.ends_with("/tags")){t.advanced_fetch("/api/groups-and-tags".into(),None,cx);}
                 }
                 Ok(r)=> {t.advanced.notice=Some(match r.status {401=>"Your key expired or was revoked. Replace it in Setup.",404=>"This action needs additional key scopes: sessions:approve for registration decisions, sessions:write for tags and groups, saved-views:read for listing saved views, or saved-views:write for saved views. Check the key's scopes and that the item still exists.",409=>"This item changed. Refresh the list and review it again.",_=>"The server refused the action. Check names, selected filters, key scopes and server compatibility; no automatic retry was made."}.into());}
                 Err(_)=>t.advanced.notice=Some("Could not complete this action. Check network access, then retry explicitly.".into()),
@@ -154,7 +161,7 @@ impl Inbox {
                         .unwrap_or_default(),
                 )
                 .on_change(cx.listener(|t: &mut Inbox, v: &str, cx| {
-                    t.advanced.query.insert("search".into(), v.into());
+                    t.advanced.query.insert("search".into(), v.into());t.bulk.snapshot=None;
                     cx.notify();
                 })),
         );
@@ -184,13 +191,13 @@ impl Inbox {
                     .value(self.advanced.query.get(key).cloned().unwrap_or_default())
                     .w(px(190.))
                     .on_change(cx.listener(move |t: &mut Inbox, v: &str, cx| {
-                        t.advanced.query.insert(field.clone(), v.into());
+                        t.advanced.query.insert(field.clone(), v.into());t.bulk.snapshot=None;
                         cx.notify();
                     })),
             );
         }
         panel = panel
-            .child(disclosure("More filters", false).child(inputs))
+            .child(self.section("search-more-filters","More filters",false,cx).child(inputs))
             .child(
                 h_flex()
                     .gap_2()
@@ -213,9 +220,11 @@ impl Inbox {
                             })),
                     ),
             )
-            .child(disclosure("Saved views", false).child(self.render_views(cx)))
-            .child(disclosure("Agent connections", false).child(self.render_registrations(cx)))
-            .child(disclosure("Tags", false).child(self.render_tags(cx)))
+            .child(self.section("bulk-tools","Bulk thread actions",false,cx).child(self.render_bulk(cx)))
+            .child(self.section("saved-views","Saved views",false,cx).child(self.render_views(cx)))
+            .child(button("Manage sessions and groups").id("manage-connections").on_click(cx.listener(|t:&mut Inbox,_,cx|t.open_management("sessions",cx))))
+            .child(button("Review registrations").id("load-registrations").on_click(cx.listener(|t:&mut Inbox,_,cx|t.open_management("registrations",cx))))
+            .child(self.section("manage-tags","Tags",false,cx).child(self.render_tags(cx)))
             .children(
                 self.advanced
                     .notice
@@ -305,20 +314,23 @@ impl Inbox {
         }
         p.into_any()
     }
-    fn render_registrations(&mut self, cx: &mut Cx<Self>) -> AnyElement {
-        let mut p=v_flex().gap_2().child(text("Compare the registration code with your agent before approving. Approval onto an existing session grants its whole history. Your key needs sessions:approve."))
+    pub(super) fn render_registrations(&mut self, cx: &mut Cx<Self>) -> AnyElement {
+        let mut p=v_flex().gap_2().child(text("Compare the registration code with your agent before approving. Approval onto an existing session grants its whole history. Your key needs sessions:approve. Changing group or tags also needs sessions:write."))
             .child(button("Load registrations").id("load-registrations").disabled(self.advanced.busy).on_click(cx.listener(|t:&mut Inbox,_,cx|t.advanced_fetch("/api/registrations?limit=100".into(),None,cx))))
             .child(checkbox("I allow access to an existing session's full history").id("confirm-history").checked(self.advanced.confirm_history).on_change(cx.listener(|t:&mut Inbox,v:&bool,cx|{t.advanced.confirm_history= *v;cx.notify();})));
         for r in self.advanced.registrations.clone() {
             let id = r["id"].as_u64().unwrap_or(0);
-            let agent = r["proposed_agent"].as_str().unwrap_or("").to_string();
-            let session = r["proposed_session"].as_str().unwrap_or("").to_string();
+            let agent = self.advanced.registration_agents.get(&id).cloned().unwrap_or_else(||r["proposed_agent"].as_str().unwrap_or("").to_string());
+            let session = self.advanced.registration_sessions.get(&id).cloned().unwrap_or_else(||r["proposed_session"].as_str().unwrap_or("").to_string());
             let state = r["status"].as_str().unwrap_or("");
             let existing = self
                 .sessions
                 .contains_key(&(agent.clone(), session.clone()));
             let known_agent = self.sessions.keys().any(|(a, _)| a == &agent);
-            let body = json!({"agent":{"name":agent,"existing":known_agent},"session":{"name":session,"existing":existing}});
+            let legal=|s:&str|!s.is_empty()&&s.len()<=63&&s.as_bytes()[0].is_ascii_alphanumeric()&&s.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'_'||b==b'-');
+            let mut body = json!({"agent":{"name":agent,"existing":known_agent},"session":{"name":session,"existing":existing}});
+            if let Some(group)=self.advanced.registration_groups.get(&id).filter(|g|g.as_str()!="keep"){body["session"]["group"]=if group=="none"{Value::Null}else{group.parse::<u64>().map_or(Value::Null,|n|json!(n))};}
+            if let Some(tags)=self.advanced.registration_tags.get(&id){body["session"]["tags"]=json!(tags.split(',').map(str::trim).filter(|s|!s.is_empty()).collect::<Vec<_>>());}
             let mut row = h_flex().flex_wrap().gap_2().child(
                 text(format!(
                     "{} · {agent}/{session} · {state}",
@@ -327,6 +339,13 @@ impl Inbox {
                 .flex_1(),
             );
             if state == "pending" {
+                let mut groups=vec![choice("keep","Keep session group"),choice("none","No group")];groups.extend(self.management.groups.iter().filter_map(|g|Some(choice(g["id"].as_u64()?.to_string(),g["name"].as_str()?.to_string()))));
+                p=p.child(v_flex().gap_2()
+                    .child(input(format!("registration-agent-{id}")).placeholder("Agent namespace").value(agent.clone()).on_change(cx.listener(move|t:&mut Inbox,v:&str,cx|{t.advanced.registration_agents.insert(id,v.into());t.advanced.confirm_history=false;cx.notify();})))
+                    .child(input(format!("registration-session-{id}")).placeholder("Session name").value(session.clone()).on_change(cx.listener(move|t:&mut Inbox,v:&str,cx|{t.advanced.registration_sessions.insert(id,v.into());t.advanced.confirm_history=false;cx.notify();})))
+                    .child(select(format!("registration-group-{id}"),groups).selected(self.advanced.registration_groups.get(&id).map(String::as_str).unwrap_or("keep")).on_select(cx.listener(move|t:&mut Inbox,v:&str,cx|{t.advanced.registration_groups.insert(id,v.into());cx.notify();})))
+                    .child(input(format!("registration-tags-{id}")).placeholder("Optional session tags (needs sessions:write)").value(self.advanced.registration_tags.get(&id).cloned().unwrap_or_default()).on_change(cx.listener(move|t:&mut Inbox,v:&str,cx|{t.advanced.registration_tags.insert(id,v.into());cx.notify();}))));
+                if !legal(&agent)||!legal(&session){p=p.child(banner(Tone::Warn,"Names must start with a lowercase letter or number, use only lowercase letters, numbers, dashes or underscores, and stay within 63 characters."));}
                 row = row
                     .child(
                         button(if existing {
@@ -336,7 +355,7 @@ impl Inbox {
                         })
                         .id(format!("approve-{id}"))
                         .disabled(
-                            self.advanced.busy || (existing && !self.advanced.confirm_history),
+                            self.advanced.busy || !legal(&agent)||!legal(&session)||(existing && !self.advanced.confirm_history),
                         )
                         .on_click(cx.listener(
                             move |t: &mut Inbox, _, cx| {

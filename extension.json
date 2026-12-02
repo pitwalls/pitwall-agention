@@ -2,10 +2,10 @@
   "v": 2,
   "id": "agention",
   "name": "Agention",
-  "version": "4.0.0",
-  "pitwall": ">=0.9.0",
+  "version": "4.1.0",
+  "pitwall": ">=0.9.2",
   "icon": "inbox",
-  "description": "Your coding agents\u2019 questions, replies and server setup in one inbox",
+  "description": "Questions and replies from your agents",
   "license": "Apache-2.0",
   "contributes": {
     "tiles": [
@@ -54,7 +54,7 @@
   ],
   "permissions": {
     "net": {
-      "reason": "To read threads and send your answers to your server",
+      "reason": "Read your inbox, send replies and manage agent connections",
       "hosts": [
         "{setting:server}"
       ]
@@ -69,7 +69,7 @@
       "reason": "To open your server\u2019s sign-in and API key pages in your browser"
     },
     "agents.env": {
-      "reason": "So the plugin in newly started agents finds this server and uses its own project and session identity",
+      "reason": "Connect newly started agents to this server with a stable session identity",
       "names": [
         "AGENTION_URL",
         "AGENTION_AGENT",
@@ -77,7 +77,7 @@
       ]
     },
     "programs": {
-      "reason": "To install and run the local Agention server and manage the agent plugins you choose; every exact command asks first",
+      "reason": "Optional server and plugin setup; each exact command asks first",
       "commands": [
         {
           "command": "claude",
@@ -102,7 +102,7 @@
             "plugin",
             "marketplace",
             "add",
-            "WayfarerLabs/agention#v0.9.0"
+            "WayfarerLabs/agention#v0.9.1"
           ]
         },
         {
@@ -146,7 +146,7 @@
             "add",
             "WayfarerLabs/agention",
             "--ref",
-            "v0.9.0"
+            "v0.9.1"
           ]
         },
         {
@@ -174,38 +174,31 @@
         {
           "command": "node",
           "args": [
-            "{data}/server/node_modules/@wayfarerlabs/agention/dist/agention.js",
+            "{data}/files/server/agention-0.9.1/dist/agention.js",
             "version"
-          ]
-        },
-        {
-          "command": "npm",
-          "args": [
-            "install",
-            "--prefix",
-            "{data}/server",
-            "--no-audit",
-            "--no-fund",
-            "@wayfarerlabs/agention@0.9.0"
           ]
         },
         {
           "command": "node",
           "args": [
-            "{data}/server/node_modules/@wayfarerlabs/agention/dist/agention.js",
+            "{data}/files/server/agention-0.9.1/dist/agention.js",
             "serve",
             "--data",
             "{data}",
             "--origin",
             "{setting:server}",
             "--listen",
-            "{setting:listen}"
+            "{setting:listen}",
+            "--tls-cert",
+            "{data}/server-tls/cert.pem",
+            "--tls-key",
+            "{data}/server-tls/key.pem"
           ]
         },
         {
           "command": "node",
           "args": [
-            "{data}/server/node_modules/@wayfarerlabs/agention/dist/agention.js",
+            "{data}/files/server/agention-0.9.1/dist/agention.js",
             "passkey-link",
             "--data",
             "{data}",
@@ -214,17 +207,28 @@
             "--operator-name",
             "operator"
           ]
+        },
+        {
+          "command": "node",
+          "args": [
+            "{data}/files/server/agention-0.9.1/dist/agention.js",
+            "passkey-link",
+            "--data",
+            "{data}",
+            "--origin",
+            "{setting:server}"
+          ]
         }
       ]
     },
     "files.read": {
-      "reason": "To upload a project file only when you choose Upload attachment; not needed to connect"
+      "reason": "Upload the project file you choose"
     },
     "files.write": {
-      "reason": "To save attachments as new files under agention-downloads in the project you opened; not needed to connect"
+      "reason": "Save new attachment files in the open project"
     }
   },
-  "tagline": "Questions from every agent, answered in one place",
+  "tagline": "One inbox for your agents",
   "categories": [
     "monitoring"
   ],
@@ -237,7 +241,11 @@
     },
     {
       "path": "screenshots/setup.png",
-      "caption": "Connect a server with host-owned settings and a secure API key field"
+      "caption": "Choose the included local server or connect an existing server"
+    },
+    {
+      "path": "screenshots/local-https.png",
+      "caption": "Guided secure localhost setup through Pitwall native approval"
     },
     {
       "path": "screenshots/tools.png",

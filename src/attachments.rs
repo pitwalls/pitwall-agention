@@ -54,12 +54,14 @@ impl Inbox {
                     ),
             );
         }
+        let web_url=format!("{}/t/{}",self.server,key.number);
+        p=p.child(button("Open this thread for web drafts or larger files").id("web-thread-files").small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_browser(web_url.clone());cx.notify();})));
         if let Some(path) = self.advanced.image_preview.clone() {
             p = p.child(image_data(path).w_full().h(px(260.)));
         }
         if let Some(preview) = self.advanced.preview.clone() {
             p = p.child(
-                disclosure("Attachment text preview (first 64 KiB)", true)
+                self.section("attachment-text-preview","Attachment text preview (first 64 KiB)",true,cx)
                     .child(text(preview).text_sm()),
             );
         }

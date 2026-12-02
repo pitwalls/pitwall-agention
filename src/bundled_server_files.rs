@@ -1,0 +1,22 @@
+// Generated from the pinned npm distribution by scripts/vendor-server.py.
+pub const FILES: &[(&str, &[u8], &str)] = &[
+    ("LICENSE", include_bytes!("../vendor/agention-0.9.1/LICENSE"), "035dfdc08b439f726a4419487f5732f1e705bfe32d5befc6ebacc3c6d324cf80"),
+    ("README.md", include_bytes!("../vendor/agention-0.9.1/README.md"), "8b10e517d2221e7072dedfa024101d5ac2eae745db2493943e011329985036c3"),
+    ("dist/THIRD-PARTY-NOTICES.txt", include_bytes!("../vendor/agention-0.9.1/dist/THIRD-PARTY-NOTICES.txt"), "cc82ea3e391b6b8c60da1be83e28366dfe75a923a8619cf99298bd84c6b9da1b"),
+    ("dist/agention.js", include_bytes!("../vendor/agention-0.9.1/dist/agention.js"), "b72e1da1163450e9043124d501511bc25651ba3ac7c2d94c6db51725d8cb48e8"),
+    ("package.json", include_bytes!("../vendor/agention-0.9.1/package.json"), "343625e4556c10efa1dc1bdb201c3c74f1671ce630b7f4d5e38d50e4eaf9e76c"),
+    ("web/assets/diagram-frame-R4GQZ66K.js", include_bytes!("../vendor/agention-0.9.1/web/assets/diagram-frame-R4GQZ66K.js"), "e2827599c4c5a622724947896e8b0981a138a2fa06cb8fe00f6c922d159e5c0a"),
+    ("web/assets/diagram-frame-R4GQZ66K.js.br", include_bytes!("../vendor/agention-0.9.1/web/assets/diagram-frame-R4GQZ66K.js.br"), "590ac7c33da273fa2dd2875ffd5c657d80205e5599ae62a66a80458e05a5ae42"),
+    ("web/assets/index-CVlWQj8M.js", include_bytes!("../vendor/agention-0.9.1/web/assets/index-CVlWQj8M.js"), "787e70be2d119903469cc9ed1200c62be4dcf66294d1611683462c5449cd4d0d"),
+    ("web/assets/index-CVlWQj8M.js.br", include_bytes!("../vendor/agention-0.9.1/web/assets/index-CVlWQj8M.js.br"), "655d858b6bbb84b2616a078a0d96133f0b1042fc77c90dbae1f109db347580e4"),
+    ("web/assets/index-weSBsDlA.css", include_bytes!("../vendor/agention-0.9.1/web/assets/index-weSBsDlA.css"), "dd1833d329e0b9ee0f67bf6618b7e058ff0eeb358488583c0a69a151ae973440"),
+    ("web/assets/index-weSBsDlA.css.br", include_bytes!("../vendor/agention-0.9.1/web/assets/index-weSBsDlA.css.br"), "a4c8ddf9519bf828c0f10364003c9827581438e21dce3aab13cd47827c346611"),
+    ("web/diagram-frame.json", include_bytes!("../vendor/agention-0.9.1/web/diagram-frame.json"), "3eb3308eb7ec1821970e6682a268f3068490b037694bdedcc07f9c8268014d3c"),
+    ("web/favicon.svg", include_bytes!("../vendor/agention-0.9.1/web/favicon.svg"), "91da5eb1f9329ad34b5267d52f8e12a39eeed28f3dfa29d3626fa77f302dd469"),
+    ("web/icons/192.png", include_bytes!("../vendor/agention-0.9.1/web/icons/192.png"), "f74f4e93bc241f141d29c03791bb827c67c71df5e3b466d56de729ea1f5b8a00"),
+    ("web/icons/512.png", include_bytes!("../vendor/agention-0.9.1/web/icons/512.png"), "c31f8c1bb806e00bb4752b070e97f2e4c85c7e364f43e3b95d1224f7061fed2b"),
+    ("web/icons/maskable-512.png", include_bytes!("../vendor/agention-0.9.1/web/icons/maskable-512.png"), "a4c694c8e5a5bea1f23c529da93877a53a62c1a0db0f482fc494176ad1e97ea5"),
+    ("web/index.html", include_bytes!("../vendor/agention-0.9.1/web/index.html"), "80670710a75e0b629317a3349c49a19eab188d612f93a3166436bfd417601a3a"),
+    ("web/manifest.webmanifest", include_bytes!("../vendor/agention-0.9.1/web/manifest.webmanifest"), "42ab41d0f710960a12709d827e6abf200ea91d3b190396571992a410809584f5"),
+    ("web/service-worker.js", include_bytes!("../vendor/agention-0.9.1/web/service-worker.js"), "47f6b5a8964fc94ebee889397d280f87f26dab47c87e6875bd3e3232bd95a91c"),
+];

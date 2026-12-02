@@ -144,6 +144,28 @@
       ]
     },
     {
+      "name": "first-install",
+      "settings": {},
+      "steps": [
+        {
+          "see": [
+            "One inbox for your agents",
+            "Choose a connection",
+            "The server is included in this extension."
+          ],
+          "shot": "setup-first-install"
+        },
+        {
+          "click": "setup-local",
+          "see": [
+            "Secure this local server",
+            "Pitwall creates a private localhost certificate"
+          ],
+          "shot": "setup-local-https"
+        }
+      ]
+    },
+    {
       "name": "unset",
       "secrets": {},
       "server": [
@@ -163,9 +185,8 @@
       "steps": [
         {
           "see": [
-            "Connect Agention",
-            "Add an operator API key",
-            "Settings \u2192 API keys"
+            "Connect your inbox",
+            "Key scopes: threads:read, threads:write and sessions:read."
           ],
           "shot": "setup-unset",
           "status": "signed out"
@@ -294,7 +315,7 @@
         {
           "see": [
             "Your inbox is connected to this server.",
-            "Your inbox is ready"
+            "One inbox for your agents"
           ],
           "shot": "setup",
           "status": "connected",
@@ -356,7 +377,8 @@
       "steps": [
         {
           "see": [
-            "Your API key is missing, expired or revoked."
+            "Connect your inbox",
+            "Key scopes: threads:read, threads:write and sessions:read."
           ],
           "shot": "setup-failing",
           "status": "signed out"
@@ -485,7 +507,7 @@
         {
           "see": [
             "Your inbox is connected to this server.",
-            "Your inbox is ready"
+            "One inbox for your agents"
           ],
           "shot": "upgrade-connected",
           "status": "connected"

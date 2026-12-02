@@ -11,47 +11,79 @@ pub enum ServerState {
     Failed(String),
 }
 
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Flow {
+    #[default] Choose, LocalSecurity, LocalRuntime, LocalSignIn, LocalKey, ExistingAddress, ExistingKey,
+}
+
 impl Inbox {
+    pub(super) fn section(&self,id:&str,title:&str,initial:bool,cx:&mut Cx<Self>)->pitwall_extension::widgets::Disclosure{
+        let key=id.to_string();let open=self.disclosures.get(id).copied().unwrap_or(initial);
+        disclosure(title,open).id(id).on_toggle(cx.listener(move|t:&mut Inbox,open:&bool,cx|{
+            if t.disclosures.len()>=256 && !t.disclosures.contains_key(&key){if let Some(old)=t.disclosures.keys().next().cloned(){t.disclosures.remove(&old);}}
+            t.disclosures.insert(key.clone(),*open);cx.notify();
+        }))
+    }
+    fn setup_key(&self, cx: &mut Cx<Self>) -> AnyElement {
+        v_flex().gap_3()
+            .child(form_row("API key").child(secret_field("apiKey").id("api-key-field").placeholder("Paste your operator API key")))
+            .child(text("Key scopes: threads:read, threads:write and sessions:read. Pitwall stores the key securely.").text_sm().text_color(Token::Text2))
+            .child(button(if cx.is_granted("net"){ "Connect inbox" }else{"Allow inbox connection"}).id("check-connection").primary().disabled(matches!(self.server_state, ServerState::Checking) || self.refreshing)
+                .on_click(cx.listener(|t:&mut Inbox,_,cx|{if !cx.is_granted("net"){t.setup_notice=settings::open_permission("net").err().map(|_|"Allow network access in Manage → Permissions, then retry.".into());}else{t.restart(cx);}cx.notify();})))
+            .child(button("Create API key in browser").id("open-server").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_browser(format!("{}/settings/api-keys",t.server));cx.notify();})))
+            .into_any()
+    }
     pub(super) fn render_setup(&mut self, cx: &mut Cx<Self>) -> AnyElement {
-        let (label, tone, detail) = match &self.server_state {
-            ServerState::Unset => ("Server address needed", Tone::Warn, "Enter the address of your server.".to_string()),
-            ServerState::Checking => ("Checking server", Tone::Info, "Checking this server’s Agention API and your saved key.".to_string()),
-            ServerState::Unsupported => ("API version mismatch", Tone::Warn, "Use Agention 0.9.0 or later with general API 10.".to_string()),
-            ServerState::Failed(reason) => ("Could not connect", Tone::Bad, reason.clone()),
-            ServerState::Available if self.signed_out => ("API key needed", Tone::Warn, self.error.clone().unwrap_or_else(|| "Add an operator API key below.".into())),
-            ServerState::Available if self.error.is_some() => ("Could not connect", Tone::Bad, self.error.clone().unwrap_or_default()),
-            ServerState::Available if self.refreshing => ("Connecting", Tone::Info, "Checking the API key and loading your inbox.".to_string()),
-            ServerState::Available => ("Connected", Tone::Good, "Your inbox is connected to this server.".to_string()),
-        };
-        let connected = matches!(self.server_state, ServerState::Available) && !self.signed_out && self.error.is_none() && !self.refreshing;
-        let mut setup = v_flex().id("setup").gap_3().p_3()
-            .child(text(if connected { "Your inbox is ready" } else { "Connect Agention" }).font_semibold())
-            .child(h_flex().gap_2().items_center().child(badge(label).tone(tone)))
-            .child(text(detail).id("connection-detail").text_sm().text_color(Token::Text2));
-        if connected {
-            setup = setup.child(button("Open inbox").id("open-inbox").primary().on_click(cx.listener(|_, _, _| ui::open_view("main"))))
-                .child(button("Connection settings").id("edit-connection").small().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_connection = !t.setup_connection; cx.notify(); })));
-        }
-        if !connected || self.setup_connection {
-            setup = setup.child(form_row("Server address").child(setting_field("server").id("server-field").placeholder("https://inbox.example.com")))
-                .child(text("Use an Agention server you already have. Allow network access to that server in Permissions below.").text_sm().text_color(Token::Text2));
-            if !self.server.is_empty() {
-                setup = setup.child(form_row("Operator API key").child(secret_field("apiKey").id("api-key-field").placeholder("Paste your operator API key")))
-                    .child(text("Sign in, open Settings → API keys, and create a key with threads:read, threads:write and sessions:read. Pitwall keeps it in its secure store.").text_sm().text_color(Token::Text2))
-                    .child(h_flex().gap_2().child(button("Connect").id("check-connection").primary().disabled(matches!(self.server_state, ServerState::Checking) || self.refreshing)
-                        .on_click(cx.listener(|t: &mut Inbox, _, cx| { t.restart(cx); cx.notify(); })))
-                        .child(button("Open server").id("open-server").small().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.open_browser(t.server.clone()); cx.notify(); }))));
+        let connected=matches!(self.server_state,ServerState::Available) && !self.signed_out && self.error.is_none() && !self.refreshing;
+        let mut page=v_flex().id("setup").gap_3().p_3().child(text("One inbox for your agents").font_semibold());
+        if connected && !self.setup_connection {
+            page=page.child(badge("Connected").tone(Tone::Good)).child(text("Your inbox is connected to this server.").text_sm().text_color(Token::Text2))
+                .child(button("Open inbox").id("open-inbox").primary().on_click(cx.listener(|_,_,_|ui::open_view("main"))))
+                .child(button("Change connection").id("edit-connection").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_connection=true;t.setup_flow=Flow::Choose;cx.notify();})))
+                .child(button(if self.setup_plugins { "Hide agent setup" } else { "Connect your agents (optional)" }).id("setup-agents").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_plugins = !t.setup_plugins;cx.notify();})));
+            if self.setup_plugins {page=page.child(self.render_plugins(cx));}
+            page=page.child(self.section("setup-more","More",false,cx)
+                .child(button("Manage local server").id("setup-local").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_connection=true;t.setup_flow=Flow::LocalRuntime;cx.notify();})))
+                .children([("Passkeys","passkeys"),("API keys","api-keys"),("Voice and dictation","voice"),("Notifications","notifications"),("Storage","storage")].into_iter().map(|(label,slug)|button(label).id(format!("web-settings-{slug}")).small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_browser(format!("{}/settings/{slug}",t.server));cx.notify();})))));
+        } else {
+            let (step,title)=match self.setup_flow {Flow::Choose=>("Choose a connection","Set up Agention"),Flow::LocalSecurity=>("Step 1 of 4","Secure this local server"),Flow::LocalRuntime=>("Step 2 of 4","Start your included server"),Flow::LocalSignIn=>("Step 3 of 4","Sign in securely"),Flow::LocalKey=>("Step 4 of 4","Connect your inbox"),Flow::ExistingAddress=>("Step 1 of 2","Your server address"),Flow::ExistingKey=>("Step 2 of 2","Connect your inbox")};
+            page=page.child(text(step).text_sm().text_color(Token::Text3)).child(text(title).font_semibold());
+            if matches!(self.setup_flow,Flow::ExistingAddress|Flow::ExistingKey|Flow::LocalSignIn|Flow::LocalKey) && !cx.is_granted("net"){page=page.child(banner(Tone::Warn,"Allow network access to this server in Permissions to connect."));}
+            match self.setup_flow {
+                Flow::Choose=>{
+                    page=page.child(text("The server is included in this extension. Start it on this computer, or connect a server you already use.").text_sm().text_color(Token::Text2))
+                        .child(button("Set up on this computer").id("setup-local").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_flow=Flow::LocalSecurity;cx.notify();})))
+                        .child(button("Use an existing server").id("setup-existing").on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_flow=Flow::ExistingAddress;cx.notify();})));
+                }
+                Flow::LocalSecurity=>{page=page.child(self.render_local_https(cx));}
+                Flow::ExistingAddress=>{
+                    page=page.child(form_row("Server address").child(setting_field("server").id("server-field").placeholder("https://inbox.example.com")))
+                        .child(text("Enter the HTTPS address of your Agention server.").text_sm().text_color(Token::Text2));
+                    page=page.child(button("Continue").id("setup-address-next").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{
+                        t.server=settings::text("server").unwrap_or_default();
+                        match server::origin(&t.server){Ok(_)=>{t.setup_notice=None;t.setup_flow=Flow::ExistingKey;},Err(why)=>t.setup_notice=Some(why.into())};cx.notify();})));
+                }
+                Flow::LocalRuntime=>{
+                    page=page.child(self.render_local_server(cx));
+                    if self.local_ready(){page=page.child(button("Continue to sign-in").id("setup-server-next").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_flow=Flow::LocalSignIn;cx.notify();})));}
+                }
+                Flow::LocalSignIn=>{
+                    if self.local_operator()==Some(false){page=page.child(text("Create your first passkey in the browser. The one-use sign-in link is opened privately.").text_sm().text_color(Token::Text2)).child(self.render_first_sign_in(cx));}
+                    else {page=page.child(text("Sign in with your passkey, then create an operator API key in the browser.").text_sm().text_color(Token::Text2)).child(button("Open sign-in and API keys").id("open-server").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_browser(format!("{}/settings/api-keys",t.server));cx.notify();})));}
+                    if self.local_operator()!=Some(false){page=page.children(self.local_notice().map(|s|banner(Tone::Warn,s))).child(self.render_local_signin_help(cx));}
+                    page=page.child(button("I have my API key").id("setup-key-next").on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_flow=Flow::LocalKey;cx.notify();})));
+                }
+                Flow::LocalKey|Flow::ExistingKey=>{
+                    page=page.child(self.setup_key(cx));
+                    if self.error.is_some() {page=page.child(banner(Tone::Warn,self.error.clone().unwrap_or_default()));}
+                    if let ServerState::Failed(why)=&self.server_state {page=page.child(text(why.clone()).id("connection-detail").text_sm());}
+                    if matches!(self.server_state,ServerState::Unsupported){page=page.child(banner(Tone::Warn,"API version mismatch. Use Agention 0.9.0 or later with general API 10."));}
+                }
             }
+            if self.setup_flow!=Flow::Choose {page=page.child(button("Back").id("setup-back").small().disabled(self.local_https_busy()).on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_notice=None;t.setup_flow=match t.setup_flow{Flow::LocalRuntime=>Flow::LocalSecurity,Flow::LocalSignIn=>Flow::LocalRuntime,Flow::LocalKey=>Flow::LocalSignIn,Flow::ExistingKey=>Flow::ExistingAddress,_=>Flow::Choose};cx.notify();})));}
         }
-        setup = setup.children(self.setup_notice.clone().into_iter().map(|message| banner(Tone::Warn, message)))
-            .child(divider())
-            .child(button(if self.setup_plugins { "Hide agent setup" } else { "Connect your agents (optional)" }).id("setup-agents").small()
-                .on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_plugins = !t.setup_plugins; cx.notify(); })));
-        if self.setup_plugins { setup = setup.child(self.render_plugins(cx)); }
-        setup = setup.child(button(if self.setup_local { "Hide local server" } else { "Need a server? Run one locally" }).id("setup-local").small()
-            .on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_local = !t.setup_local; cx.notify(); })));
-        if self.setup_local || self.local_server.needs_attention() { setup = setup.child(self.render_local_server(cx)); }
-        setup.into_any()
+        if connected && self.setup_connection {page=page.child(button("Keep current connection").id("cancel-connection-change").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_connection=false;cx.notify();})));}
+        page.children(self.setup_notice.clone().map(|s|banner(Tone::Warn,s))).into_any()
     }
     pub(super) fn open_browser(&mut self, url: String) {
         self.setup_notice = match show::browser(&url) {

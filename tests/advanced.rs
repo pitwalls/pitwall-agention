@@ -30,7 +30,7 @@ fn approving_existing_session_requires_history_acknowledgement_and_exact_mapping
 fn optional_scope_error_preserves_connected_inbox_and_redacts_response_body() {
     let fake=Arc::new(Operator::default());fake.state.lock().unwrap().extra_status=Some(404);
     let mut tile=start(fake);tile.click_key("advanced-tools").click_key("load-registrations");
-    let snapshot=tile.text_snapshot();assert!(snapshot.contains("sessions:approve"));assert!(!snapshot.contains("test-operator-key"));assert!(snapshot.contains("Publish this release?"));
+    let snapshot=tile.text_snapshot();assert!(snapshot.contains("sessions:approve"));assert!(!snapshot.contains("test-operator-key"));assert!(tile.find_key("back-to-inbox").is_some());tile.click_key("back-to-inbox");assert!(tile.text_snapshot().contains("Publish this release?"));
 }
 #[test]
 fn file_access_is_optional_and_upload_is_not_sent_until_reply_undo_expires() {
