@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.2
+
+- Keep the latest page action feedback visible at the top of Setup, alongside best-effort toasts.
+- Continue past secure access when the included server is already running with a ready identity; offer an explicit stop-and-prepare action when it needs preparation.
+- Restore the status of an already-running included server without requesting certificate renewal.
+- Explain Tailscale before connecting to a tailnet address, and clarify that localhost does not need it.
+- Constrain setup text to its tile width and explain pending commands, TLS failures and blocked local connections.
+
 ## 4.1.1
 
 - Distinguish saved API keys from a verified inbox connection; show the active server address and local setup progress.

@@ -9,7 +9,7 @@ answer history and attachment links.
 Filter titles or agents, switch between unread, pending, settled and archived
 threads, mark read/unread, and settle a thread with a reply.
 
-Extension **4.1.1** requires **Pitwall 0.9.2 or later** and **Agention 0.9.0
+Extension **4.1.2** requires **Pitwall 0.9.2 or later** and **Agention 0.9.0
 with general API 10**. The included server and optional agent plugins are pinned to 0.9.1.
 See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/main/docs/upstream-compatibility.md) for tested
 native coverage and features that open in Agention’s web UI. Native tools include message search and filters, saved views, tags, registration
@@ -38,8 +38,12 @@ command remain explicit.
 A connection error explains whether the local server needs starting, HTTPS
 needs attention, network access was denied, or the gateway cannot reach the
 server. **Retry connection** checks again without replacing the key or starting
-a process. **Manage local server** opens the relevant setup step. An unreachable
-`.ts.net` address shows a Tailscale connectivity hint; localhost does not.
+a process. **Manage local server** opens the relevant setup step. A `.ts.net`
+address explains how to connect Tailscale before the first connection attempt;
+localhost explicitly needs no Tailscale. The latest page action feedback stays
+visible at the top of Setup, even when toast notifications are rate limited.
+Returning to secure access while the included server is running offers Continue
+when ready, or an explicit Stop server and prepare action when needed.
 
 Pending registrations and refused bridges show an attention count. Approve,
 reject or revoke registration in the optional tools panel, or open the Sessions

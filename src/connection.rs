@@ -15,6 +15,16 @@ fn local(server: &str) -> bool {
 }
 
 impl Inbox {
+    pub(super) fn connection_onboarding_hint(&self) -> AnyElement {
+        if tailscale(&self.server) {
+            text("Before connecting, open Tailscale and connect to the same tailnet as your server. Keep Tailscale running while using this address.").id("tailscale-onboarding").text_sm().text_color(Token::Text2).min_w(px(0.)).into_any()
+        } else if local(&self.server) {
+            text("The included localhost server does not need Tailscale. Complete secure local access, then start the included server on this computer.").id("localhost-onboarding").text_sm().text_color(Token::Text2).min_w(px(0.)).into_any()
+        } else {
+            div().into_any()
+        }
+    }
+
     pub(super) fn connection_failed(&mut self, error: &net::Error) {
         let (issue, message) = match error {
             net::Error::Denied(reason) if reason.contains("supervised HTTPS process") => (Issue::Network, "The included server is stopped. Start it in Manage local server, then retry. Your saved API key has not been checked."),
@@ -57,6 +67,7 @@ impl Inbox {
             })));
         }
         help.child(button("Retry connection").id("connection-retry").small().on_click(cx.listener(|t: &mut Inbox, _, cx| {
+            ui::toast("Checking the server connection…", Tone::Info);
             t.restart(cx);
             cx.notify();
         }))).into_any()

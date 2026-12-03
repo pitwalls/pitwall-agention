@@ -9,6 +9,7 @@ pub(super) struct LocalHttps {
     pub resume_server: bool,
     pub start_validated: bool,
     waiting_permission: bool,
+    waiting_stop: bool,
 }
 fn phase_label(phase: Phase) -> &'static str {
     match phase {
@@ -51,7 +52,14 @@ impl Inbox {
             return;
         }
         self.local_https.waiting_permission = false;
+        if matches!(programs::status(server::NAME).state, programs::State::Asking | programs::State::Starting | programs::State::Running) {
+            self.setup_notice = Some("Stop the included server before preparing secure access. Use Stop server and prepare below; your data and keys are kept.".into());
+            ui::toast("The server must stop before secure access can be prepared.", Tone::Warn);
+            cx.notify();
+            return;
+        }
         self.setup_notice = None;
+        ui::toast("Preparing secure local access. Review the approval in Pitwall.", Tone::Info);
         match programs::prepare_local_https(server::NAME, PORT, "server", "listen") {
             Ok(()) => {
                 self.local_https.info = Some(LocalHttpsInfo {
@@ -80,12 +88,20 @@ impl Inbox {
         let Event::ProgramChanged(change) = event else {
             return false;
         };
+        if change.name == server::NAME && self.local_https.waiting_stop && matches!(change.status.state, programs::State::Stopped | programs::State::Exited) {
+            self.local_https.waiting_stop = false;
+            self.prepare_local_https(cx);
+            return false;
+        }
         if !programs::is_local_https_event(change, server::NAME) {
             return false;
         }
         match programs::local_https_status(server::NAME) {
             Ok(info) => {
                 let ready = info.phase == Phase::Ready;
+                if matches!(info.phase, Phase::Denied | Phase::Failed | Phase::Unsupported) {
+                    ui::toast(info.message.as_deref().unwrap_or(phase_label(info.phase)), Tone::Warn);
+                } else if ready { ui::toast("Secure local access is ready.", Tone::Good); }
                 self.local_https.info = Some(info);
                 if ready {
                     self.server = settings::text("server").unwrap_or_default();
@@ -110,8 +126,17 @@ impl Inbox {
     pub(super) fn render_local_https(&mut self, cx: &mut Cx<Self>) -> AnyElement {
         let busy = self.local_https_busy();
         let granted = cx.is_granted("programs");
-        let mut panel=v_flex().gap_3()
-            .child(text("Pitwall creates a private localhost certificate and asks before trusting it on this computer. Your existing connections and keys are kept.").text_sm().text_color(Token::Text2));
+        let status = programs::status(server::NAME);
+        let active = matches!(status.state, programs::State::Asking | programs::State::Starting | programs::State::Running).then_some(status);
+        if active.is_some() && self.local_https_ready() {
+            return v_flex().w_full().min_w(px(0.)).gap_3()
+                .child(badge("Secure local access ready").tone(Tone::Good))
+                .child(text("The included server already has secure local access. Continue to check its status and sign in.").text_sm())
+                .child(button("Continue to server").id("local-security-next").primary().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_notice = None; t.setup_flow = setup::Flow::LocalRuntime; cx.notify(); })))
+                .into_any();
+        }
+        let mut panel=v_flex().w_full().min_w(px(0.)).gap_3()
+            .child(text("Pitwall creates a private localhost certificate and asks before trusting it on this computer. Your existing connections and keys are kept.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full());
         if let Some(info) = &self.local_https.info {
             let label = phase_label(info.phase);
             panel = panel.child(badge(label).tone(
@@ -127,6 +152,15 @@ impl Inbox {
             if let Some(why) = &info.message {
                 panel = panel.child(banner(Tone::Warn, why.clone()));
             }
+        }
+        if let Some(status) = active {
+            let elsewhere = status.state == programs::State::Running && status.pid.is_none();
+            return panel.child(banner(Tone::Warn, "The server is running. It must stop before its HTTPS identity can be prepared. Your data, passkeys and API keys are kept."))
+                .child(button(if self.local_https.waiting_stop { "Stopping server…" } else { "Stop server and prepare" }).id("stop-and-prepare-https").primary().disabled(busy || self.local_https.waiting_stop || elsewhere)
+                    .on_click(cx.listener(|t: &mut Inbox, _, cx| { t.local_https.waiting_stop = true; t.stop_local(cx); ui::toast("Stopping the included server before preparing secure access.", Tone::Info); })))
+                .child(button("Use an existing server").id("local-use-existing").on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_flow = setup::Flow::ExistingAddress; cx.notify(); })))
+                .children(elsewhere.then(|| banner(Tone::Warn, "Another process owns this address. Stop it yourself or use an existing server; Pitwall will not stop that process.")))
+                .into_any();
         }
         panel = panel
             .child(
