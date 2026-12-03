@@ -9,9 +9,9 @@ answer history and attachment links.
 Filter titles or agents, switch between unread, pending, settled and archived
 threads, mark read/unread, and settle a thread with a reply.
 
-Extension **4.1.0** requires **Pitwall 0.9.2 or later** and **Agention 0.9.0
+Extension **4.1.1** requires **Pitwall 0.9.2 or later** and **Agention 0.9.0
 with general API 10**. The included server and optional agent plugins are pinned to 0.9.1.
-See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/v4.1.0/docs/upstream-compatibility.md) for tested
+See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/main/docs/upstream-compatibility.md) for tested
 native coverage and features that open in Agention’s web UI. Native tools include message search and filters, saved views, tags, registration
 approval/rejection/revocation, and bounded project-file transfers.
 
@@ -23,13 +23,23 @@ Setup guides one step at a time. Choose **Set up on this computer** to use the
 included server, or **Use an existing server** to enter your server address.
 Local setup checks Node.js 24 or later, starts the included server through
 Pitwall's approved Programs flow, and guides browser sign-in. Create an operator
-API key in the browser with `threads:read`, `threads:write` and `sessions:read`,
+API key on that server with `threads:read`, `threads:write` and `sessions:read`,
 then paste it into the secure field and connect.
 
 A connected Setup shows **Open inbox** and **Change connection**. Optional agent
 integration and account settings appear afterward. Pitwall stores the key in its
 secure store and supplies it by reference; the extension never reads its value.
-Network/browser grants and each exact native command remain explicit.
+Normal web pages open in a Pitwall web tile. API-key setup also offers an
+explicit **Open in browser** fallback. Private one-use passkey sign-in links
+open only in the external browser. Page/browser grants and each exact native
+command remain explicit.
+
+**API key saved** means the key is stored, not that the connection succeeded.
+A connection error explains whether the local server needs starting, HTTPS
+needs attention, network access was denied, or the gateway cannot reach the
+server. **Retry connection** checks again without replacing the key or starting
+a process. **Manage local server** opens the relevant setup step. An unreachable
+`.ts.net` address shows a Tailscale connectivity hint; localhost does not.
 
 Pending registrations and refused bridges show an attention count. Approve,
 reject or revoke registration in the optional tools panel, or open the Sessions

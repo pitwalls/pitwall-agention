@@ -111,11 +111,11 @@ impl Inbox {
                     )
                     .child(text("Agent connections").font_semibold().flex_1())
                     .child(
-                        button("Open Sessions in browser")
+                        button("Open Sessions in Pitwall")
                             .id("web-sessions")
                             .small()
                             .on_click(cx.listener(|t: &mut Inbox, _, cx| {
-                                t.open_browser(format!("{}/sessions", t.server));
+                                t.open_web(format!("{}/sessions", t.server));
                                 cx.notify();
                             })),
                     ),

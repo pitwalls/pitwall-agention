@@ -97,7 +97,7 @@ impl Inbox {
             );
         if let Some((agent,session))=&self.compose.target {
             let url=self.compose.editing.as_ref().map(|(key,_)|format!("{}/t/{}",self.server,key.number)).unwrap_or_else(||format!("{}/sessions/{}/{}",self.server,encode(agent),encode(session)));
-            p=p.child(button("Web drafts and dictation").id("web-compose-tools").small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_browser(url.clone());cx.notify();})));
+            p=p.child(button("Web drafts and dictation").id("web-compose-tools").small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_web(url.clone());cx.notify();})));
         }
         p.child(
             h_flex()

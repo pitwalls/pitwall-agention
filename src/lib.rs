@@ -1,6 +1,7 @@
 //! Agention general API v10 inbox, generated from the public list template.
 mod model;
 mod setup;
+mod connection;
 mod plugins;
 mod server;
 mod local_https;
@@ -56,6 +57,7 @@ struct Inbox {
     retry: Option<Timer>,
     backoff: u64,
     error: Option<String>,
+    connection_issue: Option<connection::Issue>,
     signed_out: bool,
 }
 fn sending(t: &mut Inbox) -> &mut TakeBack<Pending> { &mut t.sending }
@@ -152,7 +154,7 @@ impl Tile for Inbox {
                         let label = format!("{} · {} bytes · {}{}", attachment.name, attachment.size, attachment.mime, if attachment.missing { " · unavailable" } else { "" });
                         let url = format!("{}/t/{}", self.server, key.number);
                         let preview_key=key.clone();let save_key=key.clone();let preview_name=attachment.name.clone();let save_name=attachment.name.clone();let preview_view=view.to_string();let save_view=view.to_string();let seq=message.seq;
-                        right = right.child(h_flex().flex_wrap().gap_2().child(button(label).small().disabled(attachment.missing).on_click(cx.listener(move |t: &mut Inbox, _, cx| { t.open_browser(url.clone()); cx.notify(); })))
+                        right = right.child(h_flex().flex_wrap().gap_2().child(button(label).small().disabled(attachment.missing).on_click(cx.listener(move |t: &mut Inbox, _, cx| { t.open_web(url.clone()); cx.notify(); })))
                             .child(button("Preview").id(format!("preview-file-{seq}-{}",attachment.name)).small().disabled(attachment.missing).on_click(cx.listener(move|t:&mut Inbox,_,cx|t.fetch_attachment(preview_view.clone(),preview_key.clone(),seq,preview_name.clone(),false,cx))))
                             .child(button("Save to project").id(format!("save-file-{seq}-{}",attachment.name)).small().disabled(attachment.missing).on_click(cx.listener(move|t:&mut Inbox,_,cx|t.fetch_attachment(save_view.clone(),save_key.clone(),seq,save_name.clone(),true,cx)))));
                     }
@@ -195,7 +197,7 @@ impl Tile for Inbox {
                 let id = format!("{}:reply", key.id()); let draft_id = id.clone(); let reply_key = key.clone();
                 let settle_key = key.clone();
                 let web_thread=format!("{}/t/{}",self.server,key.number);
-                right=right.child(button("Web drafts and dictation").id("web-thread-tools").small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_browser(web_thread.clone());cx.notify();})));
+                right=right.child(button("Web drafts and dictation").id("web-thread-tools").small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_web(web_thread.clone());cx.notify();})));
                 right = right.child(self.section("thread-files","Attachments",false,cx).child(self.render_files(view, &key, cx)));
                 right = right.child(checkbox("Settle with this reply").id("settle-reply").checked(self.settle_reply.get(&key).copied().unwrap_or(false)).disabled(detail.thread.open_asks.count > 0)
                     .on_change(cx.listener(move |t: &mut Inbox, on: &bool, cx| { t.settle_reply.insert(settle_key.clone(), *on); cx.notify(); })))
@@ -208,7 +210,7 @@ impl Tile for Inbox {
         let mut body = v_flex().size_full().child(h_flex().flex_wrap().gap_2().p_2().border_b_1().border_color(Token::Line)
             .child(text(format!("Agention · {} unread", self.attention.unread_threads)).font_semibold().flex_1())
             .child(button("New thread").id("new-thread").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.compose=Compose::default();t.compose.open=true;t.compose.target=t.selected.as_ref().map(|k|(k.agent.clone(),k.session.clone())).or_else(||t.sessions.keys().next().cloned());cx.notify();})))
-            .child(button("Open Agention").id("open-full-inbox").small().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.open_browser(t.server.clone()); cx.notify(); })))
+            .child(button("Open Agention").id("open-full-inbox").small().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.open_web(t.server.clone()); cx.notify(); })))
             .child(button("Set up").small().on_click(cx.listener(|_: &mut Inbox, _, _| settings::open()))))
             .child(self.pending_sends(cx));
         if self.attention.pending_registrations > 0 || self.attention.refused_bridges > 0 {
@@ -218,6 +220,7 @@ impl Tile for Inbox {
         if let Some(error) = &self.error {
             body = body.child(banner(if self.signed_out { Tone::Warn } else { Tone::Bad }, error.clone()));
         }
+        body = body.child(self.render_connection_help(cx));
         if !self.failed.is_empty() && !self.signed_out {
             body = body.child(banner(Tone::Warn, "Your message was not confirmed. Retry keeps its original request ID.").id("failed-sends")
                 .action("Retry", cx.listener(|t: &mut Inbox, _, cx| { let failed = std::mem::take(&mut t.failed); for p in failed { t.post(p, cx); } })));
@@ -237,6 +240,7 @@ impl Inbox {
     }
     fn restart(&mut self, cx: &mut Cx<Self>) {
         self.generation += 1;
+        self.connection_issue = None;
         self.cancel_bulk(cx);
         self.cancel_queued(cx);
         let failed = std::mem::take(&mut self.failed);
@@ -378,6 +382,7 @@ impl Inbox {
     fn response(&mut self, r: Result<net::Response, net::Error>, cx: &mut Cx<Self>) -> Option<net::Response> {
         if self.signed_out { return None; }
         match r {
+            Ok(r) if r.status >= 500 => { self.server_unavailable(r.status, cx); None }
             Ok(r) if r.header("Agention-API").and_then(|v| v.parse::<u64>().ok()).is_none_or(|v| v < 10) || (r.status == 400 && serde_json::from_slice::<serde_json::Value>(&r.body).ok().is_some_and(|v| v["error"]["code"] == "unsupported_version")) => {
                 self.server_state = ServerState::Unsupported;
                 self.cancel_queued(cx);
@@ -386,7 +391,7 @@ impl Inbox {
                 if let Some(timer) = self.retry.take() { cx.cancel(timer); }
                 self.problem("This server and extension need matching API versions. Use Agention 0.9.0 with general API 10, and update the agent plugins too.", true); None
             }
-            Ok(r) if r.ok() => { self.error = None; status::set(status::State::Ready, "Connected"); Some(r) }
+            Ok(r) if r.ok() => { self.server_state = ServerState::Available; self.error = None; self.connection_issue = None; status::set(status::State::Ready, "Connected"); Some(r) }
             Ok(r) if r.status == 401 || r.status == 404 => {
                 self.cancel_queued(cx);
                 self.cancel_bulk(cx);
@@ -395,10 +400,11 @@ impl Inbox {
                 self.problem(if r.status == 401 { "Your API key is missing, expired or revoked. Replace it in Setup." } else { "The API key needs threads:read, threads:write and sessions:read, and this server must support Agention general API 10." }, true); None
             }
             Ok(r) => { let delay = r.header("Retry-After").and_then(|s| s.parse().ok()); self.problem(if r.status == 429 { "The server is busy. Updates will resume after its rate limit." } else { "The server could not complete the request. Retrying shortly." }, false); self.schedule(cx, delay); None }
-            Err(_) => { self.problem("Could not connect. Check your server, API key and network permission.", false); self.schedule(cx, None); None }
+            Err(error) => { self.connection_failed(&error); self.schedule(cx, None); None }
         }
     }
     fn problem(&mut self, message: &str, signed_out: bool) {
+        if signed_out { self.connection_issue = None; }
         self.error = Some(message.into()); self.signed_out = signed_out;
         status::set(if signed_out { status::State::SignedOut } else { status::State::Error }, message);
         if signed_out { self.clear_preview(); self.attention = Attention::default(); self.threads.clear(); self.details.clear(); self.publish(); }

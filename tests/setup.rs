@@ -49,7 +49,7 @@ fn invalid_key_discovery_failure_and_unsupported_versions_explain_the_problem() 
         let expected = match state {
             "unauthenticated" => "missing, expired or revoked",
             "missing_scope" => "needs threads:read",
-            "offline" => "Retrying shortly",
+            "offline" => "gateway is reachable",
             _ => "API version mismatch",
         };
         assert!(snapshot.contains(expected), "state {state}, expected {expected}: {snapshot}");
@@ -92,15 +92,15 @@ fn changing_server_ignores_old_responses_and_uses_the_new_host() {
     assert!(!state.requests.iter().any(|(_,url,_)|url.starts_with("https://operator.example/") && url.contains("/t/7")));
 }
 #[test]
-fn open_server_uses_the_separate_browser_permission() {
+fn open_server_uses_the_in_app_page_permission() {
     let fake = Arc::new(Operator::default());
     let mut refused = configured(fake).setup();
     refused.click_key("open-server");
-    assert!(refused.text_snapshot().contains("Allow opening browser links"));
-    assert!(!refused.ui_requests().iter().any(|r| matches!(r, pitwall_extension_test::UiRequest::OpenBrowser { .. })));
-    let mut allowed = configured(Arc::new(Operator::default())).grant("show.browser").setup();
+    assert!(refused.text_snapshot().contains("Allow opening pages in Pitwall"));
+    assert!(!refused.ui_requests().iter().any(|r| matches!(r, pitwall_extension_test::UiRequest::OpenWeb { .. })));
+    let mut allowed = configured(Arc::new(Operator::default())).grant("show").setup();
     allowed.click_key("open-server");
-    assert!(allowed.ui_requests().iter().any(|r| matches!(r, pitwall_extension_test::UiRequest::OpenBrowser { url } if url.as_str() == "https://operator.example/settings/api-keys")));
+    assert!(allowed.ui_requests().iter().any(|r| matches!(r, pitwall_extension_test::UiRequest::OpenWeb { url } if url.as_str() == "https://operator.example/settings/api-keys")));
 }
 #[test]
 fn first_setup_has_one_local_primary_and_no_forms_or_optional_controls() {
@@ -126,8 +126,8 @@ fn legacy_server_is_actionable_and_never_retries_or_exposes_key() {
 #[test]
 fn initial_setup_keeps_scopes_once_and_connected_web_settings_have_verified_routes(){
  let fake=Arc::new(Operator::default());let tile=configured(fake.clone()).setup();assert_eq!(tile.text_snapshot().matches("threads:read, threads:write and sessions:read").count(),1);
- let mut tile=configured(fake.clone()).grant("show.browser").secret("apiKey","test-operator-key").setup();tile.click_key("web-settings-passkeys").click_key("web-settings-voice").click_key("web-settings-notifications");
- for section in ["passkeys","voice","notifications"]{assert!(tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenBrowser{url}if url.as_str()==format!("https://operator.example/settings/{section}"))));}
+ let mut tile=configured(fake.clone()).grant("show").secret("apiKey","test-operator-key").setup();tile.click_key("web-settings-passkeys").click_key("web-settings-voice").click_key("web-settings-notifications");
+ for section in ["passkeys","voice","notifications"]{assert!(tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenWeb{url}if url.as_str()==format!("https://operator.example/settings/{section}"))));}
  assert!(!fake.state.lock().unwrap().requests.iter().any(|(_,url,_)|url.contains("/api/web/")));
 }
 #[test]

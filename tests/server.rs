@@ -112,3 +112,11 @@ fn runs(t:&Session,word:&str)->usize{t.programs_run().iter().filter(|p|p.args.it
  assert!(t.find_key("start-local").is_none(),"opening native review never grants access");
  t.grant("net").click_key("start-local");t.wait_for_text("Continue to sign-in",Duration::from_secs(12));assert_eq!(runs(&t,"serve"),1);
 }
+#[test]
+fn first_signin_explains_its_disabled_browser_permission() {
+ let mut t=harness().setup();start(&mut t);t.revoke("show.browser");t.click_key("setup-server-next");
+ assert!(t.find_key("allow-first-sign-in").is_some());
+ assert!(t.text_snapshot().contains("private one-use passkey sign-in"));
+ assert!(!t.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenBrowser{..})));
+ assert_eq!(runs(&t,"passkey-link"),0);
+}

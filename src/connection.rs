@@ -1,0 +1,76 @@
+//! Connection guidance never needs or displays the saved API key.
+use super::*;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Issue { Network, Https, Gateway, Permission, Request }
+
+fn host(server: &str) -> Option<String> {
+    url::Url::parse(server).ok()?.host_str().map(str::to_owned)
+}
+fn tailscale(server: &str) -> bool {
+    host(server).is_some_and(|h| h.ends_with(".ts.net"))
+}
+fn local(server: &str) -> bool {
+    host(server).is_some_and(|h| matches!(h.as_str(), "localhost" | "127.0.0.1" | "[::1]" | "::1"))
+}
+
+impl Inbox {
+    pub(super) fn connection_failed(&mut self, error: &net::Error) {
+        let (issue, message) = match error {
+            net::Error::Denied(reason) if reason.contains("supervised HTTPS process") => (Issue::Network, "The included server is stopped. Start it in Manage local server, then retry. Your saved API key has not been checked."),
+            net::Error::Denied(_) => (Issue::Permission, "Network access is not allowed. Allow this connection in Manage → Permissions, then retry."),
+            net::Error::Failed(reason) if ["certificate", "tls", "ssl"].iter().any(|word| reason.to_ascii_lowercase().contains(word)) => (Issue::Https, "The secure connection could not be verified. Check the server's HTTPS setup. For the included server, complete Secure this local server in Setup. Your saved API key has not been checked."),
+            net::Error::Failed(reason) if ["resolve", "dns", "name or service not known"].iter().any(|word| reason.to_ascii_lowercase().contains(word)) => (Issue::Network, "The server address could not be resolved. Check its spelling and your network's DNS. Your saved API key has not been checked."),
+            net::Error::Invalid(_) => (Issue::Request, "The server address could not be used. Check its HTTPS address in Setup, then retry."),
+            net::Error::TooLarge => (Issue::Request, "The connection check reached a request limit. Wait a moment, then retry."),
+            _ if local(&self.server) => (Issue::Network, "The local Agention server is not responding. Start it in Manage local server, then retry. Your saved API key has not been checked."),
+            net::Error::TimedOut => (Issue::Network, "The server did not respond in time. Check that it is running and your network is connected. Your saved API key has not been checked."),
+            _ => (Issue::Network, "Could not reach the server. Check its address and that it is running. Your saved API key has not been checked."),
+        };
+        self.connection_issue = Some(issue);
+        self.server_state = ServerState::Failed(message.into());
+        self.problem(message, false);
+    }
+
+    pub(super) fn server_unavailable(&mut self, status: u16, cx: &mut Cx<Self>) {
+        self.connection_issue = Some(Issue::Gateway);
+        self.problem(if matches!(status, 502..=504) {
+            "The server's gateway is reachable, but Agention is not responding behind it. Check the server process, then retry. Your saved API key has not been checked."
+        } else {
+            "Agention returned a server error. Retry shortly or check the server's status. Your saved API key has not been checked."
+        }, false);
+        self.schedule(cx, None);
+    }
+
+    pub(super) fn render_connection_help(&self, cx: &mut Cx<Self>) -> AnyElement {
+        let Some(issue) = self.connection_issue else { return div().into_any() };
+        let mut help = v_flex().id("connection-help").gap_2();
+        if issue == Issue::Network && tailscale(&self.server) {
+            help = help.child(text("This address uses Tailscale. Open Tailscale and check that it is connected to the same tailnet as your server, then retry.").id("tailscale-hint").text_sm().text_color(Token::Text2));
+        }
+        if local(&self.server) && matches!(issue, Issue::Network | Issue::Https) {
+            help = help.child(button("Manage local server").id("connection-manage-local").small().on_click(cx.listener(|t: &mut Inbox, _, cx| {
+                t.setup_connection = true;
+                t.setup_flow = if t.connection_issue == Some(Issue::Https) { setup::Flow::LocalSecurity } else { setup::Flow::LocalRuntime };
+                settings::open();
+                cx.notify();
+            })));
+        }
+        help.child(button("Retry connection").id("connection-retry").small().on_click(cx.listener(|t: &mut Inbox, _, cx| {
+            t.restart(cx);
+            cx.notify();
+        }))).into_any()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tailscale_hint_requires_a_real_tailnet_hostname() {
+        assert!(tailscale("https://inbox.tail123.ts.net"));
+        assert!(!tailscale("https://inbox.ts.net.example.com"));
+        assert!(!tailscale("https://example.com/path.ts.net"));
+        assert!(!tailscale("https://localhost:8443"));
+    }
+}

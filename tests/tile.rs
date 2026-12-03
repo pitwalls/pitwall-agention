@@ -181,7 +181,7 @@ fn global_thread_ids_and_version_header_are_used_for_every_operation() {
 fn history_participants_bridge_and_registration_attention_are_visible() {
     let fake=Arc::new(Operator::default());
     {let mut s=fake.state.lock().unwrap();s.pending_registrations=2;s.bridge_version=Some("too_old".into());s.attachments=true;}
-    let mut tile=harness(fake.clone()).grant("show.browser").open("main");
+    let mut tile=harness(fake.clone()).grant("show").open("main");
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
     let snapshot=tile.text_snapshot();
     assert!(snapshot.contains("Operator · audience · read through #0"),"{snapshot}");
@@ -192,9 +192,9 @@ fn history_participants_bridge_and_registration_attention_are_visible() {
     assert!(matches!(tile.toolbar().badge,Some((ToolbarBadge::Count(3),_))));
     tile.click_key("agent-attention");
     assert!(tile.find_key("approve-9").is_some());
-    assert!(!tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenBrowser{..})));
+    assert!(!tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenWeb{..})));
     tile.click_key("web-sessions");
-    assert!(tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenBrowser{url} if url.as_str().ends_with("/sessions"))));
+    assert!(tile.ui_requests().iter().any(|r|matches!(r,pitwall_extension_test::UiRequest::OpenWeb{url} if url.as_str().ends_with("/sessions"))));
     if tile.find_key("back-to-inbox").is_some(){tile.click_key("back-to-inbox");}
     tile.click_key("decline").advance(Duration::from_secs(6));
     assert!(tile.text_snapshot().contains("Publish this release? — Declined"));

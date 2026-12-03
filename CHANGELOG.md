@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.1
+
+- Distinguish saved API keys from a verified inbox connection; show the active server address and local setup progress.
+- Separate stopped servers, HTTPS failures, network permissions, gateway outages and rejected API keys, with focused retry and local server management actions.
+- Explain Tailscale connectivity only for unreachable tailnet addresses.
+- Open normal Agention pages in a Pitwall web tile; keep private one-use sign-in links in the external browser and offer an explicit browser fallback for API-key setup.
+
 ## 4.1.0
 
 - Include the pinned Agention 0.9.1 server/web distribution and MIT/third-party notices; guide local startup, status, stop, secure sign-in and inbox connection without npm installation.

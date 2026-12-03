@@ -1,0 +1,108 @@
+mod fake;
+use fake::Operator;
+use pitwall_extension_test::{Harness, NetError, NetResponse, UiRequest};
+use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
+
+#[test]
+fn tailscale_transport_failure_has_a_hint_and_retry_without_replacing_the_key() {
+    let available = Arc::new(AtomicBool::new(false));
+    let state = available.clone();
+    let operator = Arc::new(Operator::default());
+    let fake = operator.clone();
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://inbox.tail123.ts.net").secret("apiKey", "test-operator-key").grant("net")
+        .serve(move |req, reply| if state.load(Ordering::SeqCst) { fake.handle(req, reply) } else { reply(Err(NetError::Failed("network unavailable".into()))) }).setup();
+    assert!(tile.find_key("tailscale-hint").is_some());
+    assert!(tile.text_snapshot().contains("Open Tailscale"));
+    assert!(tile.text_snapshot().contains("API key has not been checked"));
+    assert!(!tile.text_snapshot().contains("test-operator-key"));
+    assert!(tile.programs_run().is_empty());
+    available.store(true, Ordering::SeqCst);
+    tile.click_key("connection-retry");
+    tile.wait_for_text("Your inbox is connected to this server.", Duration::from_secs(3));
+    assert!(tile.find_key("tailscale-hint").is_none());
+    assert!(tile.programs_run().is_empty());
+}
+
+#[test]
+fn local_server_failure_opens_management_without_starting_it() {
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://localhost:8443").secret("apiKey", "test-operator-key").grant("net")
+        .respond_error("https://localhost:8443/api/attention", NetError::Failed("connection refused".into())).setup();
+    assert!(tile.text_snapshot().contains("local Agention server is not responding"));
+    assert!(tile.find_key("tailscale-hint").is_none());
+    tile.click_key("connection-manage-local");
+    assert!(tile.find_key("local-setup-progress").is_some());
+    assert!(tile.find_key("start-local").is_some());
+    assert!(tile.programs_run().is_empty());
+}
+
+#[test]
+fn tls_permission_and_gateway_errors_are_not_api_key_or_version_errors() {
+    for (error, expected) in [
+        (NetError::Failed("TLS certificate failed with a private diagnostic".into()), "secure connection could not be verified"),
+        (NetError::TimedOut, "did not respond in time"),
+    ] {
+        let tile = Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server", "https://inbox.tail123.ts.net")
+            .secret("apiKey", "test-operator-key").grant("net")
+            .respond_error("https://inbox.tail123.ts.net/api/attention", error).setup();
+        let text = tile.text_snapshot();
+        assert!(text.contains(expected), "{text}");
+        assert!(!text.contains("private diagnostic"));
+        assert!(!text.contains("missing, expired or revoked"));
+    }
+    let tile = Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server", "https://inbox.tail123.ts.net")
+        .secret("apiKey", "test-operator-key").grant("net")
+        .serve(|req, reply| reply(Ok(NetResponse { status: 502, headers: vec![], body: b"Bad gateway".to_vec(), url: req.url.to_string() }))).setup();
+    assert!(tile.text_snapshot().contains("gateway is reachable"));
+    assert!(!tile.text_snapshot().contains("API version mismatch"));
+    assert!(tile.find_key("tailscale-hint").is_none());
+    let tile = Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server", "https://inbox.tail123.ts.net")
+        .secret("apiKey", "test-operator-key").setup();
+    assert!(tile.text_snapshot().contains("Network access is not allowed"));
+    assert!(tile.find_key("tailscale-hint").is_none());
+}
+
+#[test]
+fn ordinary_pages_stay_inside_pitwall_and_external_browser_is_an_explicit_fallback() {
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server", "https://operator.example")
+        .grant("show.browser").setup();
+    tile.click_key("open-server");
+    assert!(tile.text_snapshot().contains("Allow opening pages in Pitwall"));
+    assert!(!tile.ui_requests().iter().any(|r| matches!(r, UiRequest::OpenBrowser { .. } | UiRequest::OpenWeb { .. })), "no automatic external fallback");
+    tile.grant("show").click_key("open-server");
+    assert!(tile.ui_requests().iter().any(|r| matches!(r, UiRequest::OpenWeb { url } if url == "https://operator.example/settings/api-keys")));
+    assert!(!tile.ui_requests().iter().any(|r| matches!(r, UiRequest::OpenBrowser { .. })));
+    tile.click_key("open-server-external");
+    assert!(tile.ui_requests().iter().any(|r| matches!(r, UiRequest::OpenBrowser { .. })));
+}
+
+#[test]
+fn denied_api_key_has_no_tailscale_or_server_start_advice() {
+    let fake=Arc::new(Operator::default());
+    fake.state.lock().unwrap().reject=true;
+    let mut tile=Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server","https://inbox.tail123.ts.net")
+        .secret("apiKey","test-operator-key").grant("net").serve(move |req,reply|fake.handle(req,reply)).setup();
+    assert!(tile.text_snapshot().contains("missing, expired or revoked"));
+    assert!(tile.find_key("tailscale-hint").is_none());
+    assert!(tile.find_key("connection-manage-local").is_none());
+    let before=tile.requests().len();
+    tile.advance(Duration::from_secs(120));
+    assert_eq!(tile.requests().len(),before,"an invalid key must not retry indefinitely");
+}
+
+#[test]
+fn temporary_failure_returns_to_connected_after_automatic_recovery() {
+    let operator=Arc::new(Operator::default());let fake=operator.clone();
+    let mut tile=Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server","https://operator.example")
+        .secret("apiKey","test-operator-key").grant("net").serve(move |req,reply|fake.handle(req,reply)).setup();
+    tile.wait_for_text("Your inbox is connected to this server.",Duration::from_secs(3));
+    let waits=std::mem::take(&mut operator.state.lock().unwrap().waits);
+    assert!(!waits.is_empty());
+    for reply in waits {reply(Err(NetError::Failed("connection lost".into())));}
+    tile.settle();
+    assert!(tile.find_key("connection-retry").is_some());
+    tile.advance(Duration::from_secs(2));
+    tile.wait_for_text("Your inbox is connected to this server.",Duration::from_secs(3));
+    assert!(tile.find_key("connection-retry").is_none());
+}
