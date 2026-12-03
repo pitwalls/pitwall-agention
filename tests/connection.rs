@@ -126,3 +126,22 @@ fn page_actions_keep_feedback_visible_even_when_toasts_are_rate_limited() {
     for _ in 0..5 { tile.click_key("open-server"); }
     assert!(tile.text_snapshot().contains("Opening the page in Pitwall"));
 }
+
+#[test]
+fn tailscale_is_a_visible_setup_choice_without_a_saved_tailnet_address() {
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR")).grant("programs")
+        .program("open", pitwall_extension_test::ProgramOutput { exit: 0, stdout: String::new(), stderr: String::new() }).setup();
+    tile.click_key("setup-tailscale");
+    assert!(tile.text_snapshot().contains("server must already be available on that tailnet"));
+    assert!(tile.find_key("open-tailscale").is_some());
+    tile.click_key("open-tailscale");
+    if cfg!(target_os = "macos") {
+        assert!(tile.text_snapshot().contains("Tailscale opened"));
+        assert_eq!(tile.programs_run().len(), 1);
+        assert_eq!(tile.programs_run()[0].args, ["-a", "Tailscale"]);
+    } else {
+        assert!(tile.text_snapshot().contains("system tray"));
+        assert!(tile.programs_run().is_empty());
+    }
+    assert!(tile.requests().is_empty());
+}

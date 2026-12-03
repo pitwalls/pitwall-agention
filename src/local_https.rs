@@ -174,7 +174,7 @@ impl Inbox {
                 .id("prepare-local-https")
                 .primary()
                 .disabled(busy)
-                .on_click(cx.listener(|t: &mut Inbox, _, cx| t.prepare_local_https(cx))),
+                .on_click(cx.listener(|t: &mut Inbox, _, cx| { t.local_https.resume_server = t.local_server_auto_start(); t.prepare_local_https(cx); })),
             )
             .child(
                 button("Use an existing server")

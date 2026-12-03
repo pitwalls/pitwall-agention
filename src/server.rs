@@ -11,9 +11,9 @@ const ENABLED: &str = "local-server-enabled";
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Intent { #[default] Check, Start }
 #[derive(Clone, Copy)]
-enum Step { Node, Version, FirstLink, RecoverLink }
+enum Step { FirstLink, RecoverLink }
 #[derive(Clone, Copy, Default)]
-enum Phase { #[default] Stopped, Preparing, CheckingNode, CheckingVersion, Missing, Installed, Starting, Running, Elsewhere, Unreachable, Permission, Error }
+enum Phase { #[default] Stopped, Preparing, PreparingRuntime, Installed, Starting, Running, Elsewhere, Unreachable, Permission, Error }
 
 pub struct LocalServer {
     phase: Phase,
@@ -22,6 +22,8 @@ pub struct LocalServer {
     preparation: Option<bundled_server::Preparation>,
     preparing: Option<Timer>,
     enabled: bool,
+    auto_start: bool,
+    awaiting_net: bool,
     programs_granted: bool,
     installed: bool,
     native: State,
@@ -34,32 +36,24 @@ pub struct LocalServer {
     epoch: u64,
 }
 impl Default for LocalServer {
-    fn default() -> Self { Self { phase: Phase::Stopped, intent: Intent::Check, pending: None, preparation: None, preparing: None, enabled: false, programs_granted: false, installed: false, native: State::Stopped, pid: None, operator: None, notice: None, probe: None, retry: None, probes: 0, epoch: 0 } }
+    fn default() -> Self { Self { phase: Phase::Stopped, intent: Intent::Check, pending: None, preparation: None, preparing: None, enabled: false, auto_start: true, awaiting_net: false, programs_granted: false, installed: false, native: State::Stopped, pid: None, operator: None, notice: None, probe: None, retry: None, probes: 0, epoch: 0 } }
 }
 impl LocalServer {
-    pub(super) fn needs_attention(&self) -> bool { self.enabled && matches!(self.phase, Phase::Error | Phase::Missing | Phase::Permission | Phase::Unreachable) }
+    pub(super) fn needs_attention(&self) -> bool { self.enabled && matches!(self.phase, Phase::Error | Phase::Permission | Phase::Unreachable) }
     fn running(&self) -> bool { self.native == State::Running }
     fn active(&self) -> bool { matches!(self.native, State::Asking | State::Starting | State::Running) }
     fn label(&self) -> &'static str {
-        match self.phase { Phase::Stopped => "Local server stopped", Phase::Preparing => "Preparing included server", Phase::CheckingNode => "Checking Node.js", Phase::CheckingVersion => "Checking server version", Phase::Missing => "Included server not ready", Phase::Installed => "Included server ready", Phase::Starting => "Starting local server", Phase::Running => "Local server running", Phase::Elsewhere => "Running elsewhere", Phase::Unreachable => "Secure address not ready", Phase::Permission => "Programs permission needed", Phase::Error => "Local server needs attention" }
+        match self.phase { Phase::Stopped => "Local server stopped", Phase::Preparing => "Preparing included server", Phase::PreparingRuntime => "Preparing server runtime", Phase::Installed => "Included server ready", Phase::Starting => "Starting local server", Phase::Running => "Local server running", Phase::Elsewhere => "Running elsewhere", Phase::Unreachable => "Secure address not ready", Phase::Permission => "Programs permission needed", Phase::Error => "Local server needs attention" }
     }
 }
 
-fn version_command() -> Command { Command::new("node").args([ENTRY, "version"]) }
-fn start_command() -> Command { Command::new("node").args([ENTRY, "serve", "--data", "{data}", "--origin", "{setting:server}", "--listen", "{setting:listen}","--tls-cert","{data}/server-tls/cert.pem","--tls-key","{data}/server-tls/key.pem"]) }
+fn start_command() -> Command { runtime::command().args([ENTRY, "serve", "--data", "{data}", "--origin", "{setting:server}", "--listen", "{setting:listen}","--tls-cert","{data}/server-tls/cert.pem","--tls-key","{data}/server-tls/key.pem"]) }
 fn first_link_command() -> Command {
     // Upstream refuses --operator-name when an operator already exists,
     // before minting a link. This cannot reset existing passkeys/API keys.
-    Command::new("node").args([ENTRY, "passkey-link", "--data", "{data}", "--origin", "{setting:server}", "--operator-name", "operator"]).private_output()
+    runtime::command().args([ENTRY, "passkey-link", "--data", "{data}", "--origin", "{setting:server}", "--operator-name", "operator"]).private_output()
 }
-fn recovery_link_command()->Command{Command::new("node").args([ENTRY,"passkey-link","--data","{data}","--origin","{setting:server}"]).private_output()}
-fn node_version(output: &str) -> Option<u32> {
-    let text = output.trim().strip_prefix('v')?;
-    let parts: Vec<&str> = text.split('.').collect();
-    (parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))).then_some(())?;
-    parts[0].parse().ok()
-}
-
+fn recovery_link_command()->Command{runtime::command().args([ENTRY,"passkey-link","--data","{data}","--origin","{setting:server}"]).private_output()}
 /// Match upstream canonicalOrigin: HTTPS, domain, no credentials, path,
 /// query, fragment, backslash, whitespace or explicit default port.
 pub(super) fn origin(value: &str) -> Result<String, &'static str> {
@@ -88,9 +82,13 @@ fn private_link<'a>(output: &'a str, origin: &str) -> Option<&'a str> {
 
 impl Inbox {
     pub(super) fn local_server_init(&mut self, cx: &mut Cx<Self>) {
+        if settings::text("server").and_then(|s| origin(&s).ok()).as_deref() == Some("https://localhost:8443") && settings::text("listen").as_deref() == Some("127.0.0.1:8443") {
+            self.setup_flow = setup::Flow::LocalRuntime;
+        }
         self.local_server.enabled = storage::get_json::<bool>(ENABLED).ok().flatten().unwrap_or(false);
         self.local_server.programs_granted = cx.is_granted("programs");
-        if self.local_server.enabled && self.local_server.programs_granted {
+        self.local_server.auto_start = storage::get_json::<bool>("local-server-auto-start").ok().flatten().unwrap_or(true);
+        if self.local_server.auto_start && self.local_server.enabled && self.local_server.programs_granted {
             self.local_https.info = programs::local_https_status(NAME).ok();
             {
                 let status = programs::status(NAME);
@@ -115,14 +113,13 @@ impl Inbox {
     fn local_problem(&mut self, message: &str) {
         self.local_server.phase = Phase::Error;
         self.local_server.notice = Some(message.into());
-        ui::toast(message, Tone::Bad);
+        self.feedback(message, Tone::Bad);
         if self.local_server.intent == Intent::Start && !self.local_server.active() {
             self.local_server.enabled = false; let _ = storage::delete(ENABLED);
         }
     }
     fn run_local_step(&mut self, step: Step, command: Command, cx: &mut Cx<Self>) {
         if !cx.is_granted("programs") { self.local_server.phase = Phase::Permission; return; }
-        self.local_server.phase = match step { Step::Node => Phase::CheckingNode, Step::Version => Phase::CheckingVersion, Step::FirstLink|Step::RecoverLink => self.local_server.phase };
         let timeout = Duration::from_secs(30);
         match programs::run(&command, timeout) {
             Ok(task) => self.local_server.pending = Some((task, step)),
@@ -132,7 +129,13 @@ impl Inbox {
         cx.notify();
     }
     pub(super) fn check_local(&mut self, intent: Intent, cx: &mut Cx<Self>) {
-        if self.local_server.pending.is_some() || self.local_server.preparation.is_some() || self.local_server.active() { return; }
+        if self.runtime.task.is_some() || self.local_server.pending.is_some() || self.local_server.preparation.is_some() || self.local_server.active() { return; }
+        if intent == Intent::Start && !cx.is_granted("net") {
+            self.local_server.awaiting_net = true;
+            self.local_server.phase = Phase::Permission;
+            self.local_server.notice = Some("Allow inbox connection before starting the included server.".into());
+            self.setup_flow = setup::Flow::LocalRuntime; cx.notify(); return;
+        }
         if intent==Intent::Start && (!self.local_https_ready()||!std::mem::take(&mut self.local_https.start_validated)){self.local_https.resume_server=true;self.prepare_local_https(cx);return;}
         self.local_server.notice = None;
         self.local_server.intent = intent;
@@ -140,13 +143,14 @@ impl Inbox {
             if let Err(why) = origin(&settings::text("server").unwrap_or_default()) { self.local_problem(why); cx.notify(); return; }
             if let Err(why) = listen() { self.local_problem(why); cx.notify(); return; }
         }
-        self.run_local_step(Step::Node, Command::new("node").arg("--version"), cx);
+        self.local_server.phase = Phase::PreparingRuntime;
+        self.prepare_runtime(cx);
     }
     fn prepare_local_tick(&mut self,cx:&mut Cx<Self>){
         self.local_server.preparing=None;
         let Some(preparation)=self.local_server.preparation.as_mut() else{return};
         match preparation.step(){
-            Ok(true)=>{self.local_server.preparation=None;self.run_local_step(Step::Version,version_command(),cx);},
+            Ok(true)=>{self.local_server.preparation=None;self.local_server.installed=true;self.local_server.phase=Phase::Installed;if self.local_server.intent == Intent::Start {self.local_start(cx);}},
             Ok(false)=>self.local_server.preparing=cx.after(Duration::from_millis(1),|t:&mut Inbox,cx|t.prepare_local_tick(cx)),
             Err(why)=>{self.local_server.preparation=None;self.local_problem(&why);},
         }
@@ -172,7 +176,9 @@ impl Inbox {
     }
     pub(super) fn stop_local(&mut self, cx: &mut Cx<Self>) {
         self.local_server.enabled = false;
+        self.local_server.awaiting_net = false;
         self.local_server.preparation=None;
+        if let Some(task)=self.runtime.task.take(){programs::stop(&format!("task/{task}"));}
         if let Some(timer)=self.local_server.preparing.take(){cx.cancel(timer);}
         self.cancel_local_probe(cx);
         let pending = self.local_server.pending.take();
@@ -183,10 +189,11 @@ impl Inbox {
         self.local_server.native = State::Stopped;
         self.local_server.phase = Phase::Stopped;
         self.local_server.notice = storage::delete(ENABLED).err().map(|_| "Stopped, but the choice could not be saved. Check storage before restarting Pitwall.".into());
+        self.feedback("Included server stopped.", Tone::Info);
         cx.notify();
     }
     fn finish_local_step(&mut self, step: Step, done: &programs::Finished, cx: &mut Cx<Self>) {
-        if matches!(step, Step::FirstLink|Step::RecoverLink) {
+        {
             // Never copy this completion into component state, Log or UI.
             if done.exit == Some(0) {
                 let public = origin(&settings::text("server").unwrap_or_default()).ok();
@@ -199,27 +206,7 @@ impl Inbox {
                 if done.stderr.contains("operator already exists") { self.local_server.operator = Some(true); }
                 self.local_server.notice = Some(if done.stderr.contains("operator already exists") { "This server already has an operator. Sign in with an existing passkey in your browser; first sign-in cannot replace it." } else { "First sign-in was not completed. Check the server and its command approval, then try again." }.into());
             }
-            cx.notify(); return;
-        }
-        if done.exit != Some(0) {
-            if matches!(step, Step::Version) { self.local_server.installed = false; self.local_server.phase = Phase::Missing; self.local_server.notice = Some("The included server could not run. Check Node.js and try again.".into()); }
-            else { self.local_problem(if matches!(step, Step::Node) { "Node.js 24 or later is needed. Install Node.js, then try again. A denied command is never run." } else { "The included server check did not complete. Check its command approval, then try again." }); }
-            return;
-        }
-        match step {
-            Step::Node => {
-                if node_version(&done.stdout).is_none_or(|v| v < 24) { self.local_problem("Node.js 24 or later is required. Upgrade Node.js and check again."); return; }
-                self.local_server.phase=Phase::Preparing;
-                self.local_server.preparation=Some(bundled_server::Preparation::default());
-                self.prepare_local_tick(cx);
-            }
-            Step::Version => {
-                if done.stdout.trim() != format!("agention {VERSION}") { self.local_server.installed = false; self.local_problem("The local server is not the pinned Agention 0.9.1. Stop it and try preparing the included server again."); return; }
-                self.local_server.installed = true;
-                self.local_server.phase = Phase::Installed;
-                if self.local_server.intent == Intent::Start { self.local_start(cx); }
-            }
-            Step::FirstLink|Step::RecoverLink => {}
+            cx.notify();
         }
     }
     fn probe_local(&mut self, cx: &mut Cx<Self>) {
@@ -238,6 +225,7 @@ impl Inbox {
             };
             let operator = result.ok().filter(|r| r.ok()).and_then(|r| r.json::<Session>().ok()).map(|s| s.operator_exists);
             if let Some(exists) = operator {
+                if t.local_server.operator.is_none() { t.feedback("Included server is running.", Tone::Good); }
                 t.local_server.operator = Some(exists);
                 t.local_server.notice = None;
                 t.local_server.phase = if t.local_server.pid.is_some() { Phase::Running } else { Phase::Elsewhere };
@@ -277,25 +265,42 @@ impl Inbox {
             }
             Event::SettingsChanged(key) if key.as_deref().is_none_or(|key| key == "server" || key == "listen") => {
                 if self.local_https_busy(){return key.as_deref()==Some("listen");}
-                let resume = self.local_server.enabled;
-                if resume || self.local_server.active() || self.local_server.pending.is_some() || self.local_server.preparation.is_some() {
+                let resume = self.local_server.enabled && settings::text("server").and_then(|s| origin(&s).ok()).as_deref() == Some("https://localhost:8443") && settings::text("listen").as_deref() == Some("127.0.0.1:8443");
+                if resume || self.local_server.active() || self.runtime.task.is_some() || self.local_server.pending.is_some() || self.local_server.preparation.is_some() {
                     self.stop_local(cx);
                     if resume { self.check_local(Intent::Start, cx); }
                 }
                 key.as_deref() == Some("listen")
             }
             Event::GrantsChanged(_) => {
+                if self.local_server.awaiting_net && cx.is_granted("net") {
+                    self.local_server.awaiting_net = false;
+                    self.check_local(Intent::Start, cx);
+                }
                 let old = self.local_server.programs_granted;
                 self.local_server.programs_granted = cx.is_granted("programs");
                 if !self.local_server.programs_granted {
-                    self.local_server.pending = None; self.local_server.preparation=None; if let Some(timer)=self.local_server.preparing.take(){cx.cancel(timer);} self.local_server.native = State::Stopped; self.local_server.phase = Phase::Permission; self.cancel_local_probe(cx);
-                } else if !old && self.local_server.enabled { self.local_https.resume_server=true;self.prepare_local_https(cx); }
+                    self.runtime.task = None; self.local_server.pending = None; self.local_server.preparation=None; if let Some(timer)=self.local_server.preparing.take(){cx.cancel(timer);} self.local_server.native = State::Stopped; self.local_server.phase = Phase::Permission; self.cancel_local_probe(cx);
+                } else if !old && self.local_server.enabled && self.local_server.auto_start { self.local_https.resume_server=true;self.prepare_local_https(cx); }
                 else if self.local_server.running() { self.probe_local(cx); }
                 false
             }
             _ => false,
         }
     }
+    pub(super) fn runtime_prepared(&mut self, cx: &mut Cx<Self>) {
+        self.feedback("Runtime ready. Preparing the included server…", Tone::Info);
+        self.local_server.phase = Phase::Preparing;
+        self.local_server.preparation = Some(bundled_server::Preparation::default());
+        self.prepare_local_tick(cx);
+    }
+    pub(super) fn local_runtime_failed(&mut self, message: &str, cx: &mut Cx<Self>) {
+        self.local_problem(message); cx.notify();
+    }
+    pub(super) fn local_setup_busy(&self) -> bool {
+        self.local_https_busy() || self.runtime.task.is_some() || self.local_server.pending.is_some() || self.local_server.preparation.is_some()
+    }
+    pub(super) fn local_server_auto_start(&self) -> bool { self.local_server.auto_start }
     pub(super) fn local_ready(&self) -> bool { self.local_server.running() && self.local_server.operator.is_some() }
     pub(super) fn local_operator(&self) -> Option<bool> { self.local_server.operator }
     pub(super) fn local_notice(&self)->Option<String>{self.local_server.notice.clone()}
@@ -318,10 +323,15 @@ impl Inbox {
             .child(button("Add a passkey here").id("recover-local-sign-in").disabled(!ready).on_click(cx.listener(|t:&mut Inbox,_,cx|t.run_local_step(Step::RecoverLink,recovery_link_command(),cx)))).into_any()
     }
     pub(super) fn render_local_server(&mut self, cx: &mut Cx<Self>) -> AnyElement {
-        let busy = self.local_server.pending.is_some() || self.local_server.preparation.is_some();
+        let busy = self.runtime.task.is_some() || self.local_server.pending.is_some() || self.local_server.preparation.is_some();
         let running = self.local_server.active();
         let grant = cx.is_granted("programs");
         let mut panel = v_flex().id("local-server").w_full().min_w(px(0.)).gap_2()
+            .child(checkbox("Start automatically with Agention").id("local-auto-start").checked(self.local_server.auto_start).on_change(cx.listener(|t: &mut Inbox, value: &bool, cx| {
+                if storage::set_json("local-server-auto-start", value).is_ok() { t.local_server.auto_start = *value; }
+                else { t.setup_notice = Some("Could not save the automatic start preference. Try again.".into()); }
+                cx.notify();
+            })))
             .children(busy.then(|| banner(Tone::Info,"Preparing the included server. Review any pending command approval in Pitwall; this step continues after approval.")))
             .child(badge(self.local_server.label()).tone(if self.local_server.needs_attention() { Tone::Warn } else { Tone::Info }))
             .children((!grant).then(|| banner(Tone::Warn,"Allow Programs in Permissions to start the included server. Pitwall asks before each exact command.")))
@@ -330,11 +340,8 @@ impl Inbox {
             return panel.child(text("Allow network access so Pitwall can check this server and connect your inbox.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button("Allow inbox connection").id("allow-local-net").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_notice=settings::open_permission("net").err().map(|_|"Allow network access in Manage → Permissions, then retry.".into());cx.notify();}))).into_any();
         }
-        if self.local_server.notice.as_deref().is_some_and(|s|s.contains("Node.js")) {
-            panel=panel.child(button("Get Node.js").id("get-node").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_web("https://nodejs.org/en/download".into());cx.notify();})));
-        }
         if !running {
-            panel=panel.child(text("Agention 0.9.1 is included. Node.js 24 or later is required on this computer.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
+            panel=panel.child(text(format!("Agention {VERSION} is included. Its private runtime is prepared automatically; no Node.js or npm installation is needed.")).text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button(if busy { "Preparing server…" } else { "Start included server" }).id("start-local").primary().disabled(!grant || busy).on_click(cx.listener(|t:&mut Inbox,_,cx| t.check_local(Intent::Start,cx))));
             if busy {panel=panel.child(button("Cancel preparation").id("stop-local").small().on_click(cx.listener(|t:&mut Inbox,_,cx|t.stop_local(cx))));}
         } else {
@@ -350,15 +357,12 @@ impl Inbox {
 mod tests {
     use super::*;
     #[test] fn pinned_node_and_origin_contracts() {
-        assert_eq!(node_version("v24.22.1\n"), Some(24));
-        assert_eq!(node_version("v22.1.0"), Some(22));
-        assert_eq!(node_version("not a version"), None);
         assert_eq!(origin("https://EXAMPLE.com/").unwrap(), "https://example.com");
         assert_eq!(origin("https://localhost:8443").unwrap(),"https://localhost:8443");
         for bad in ["http://127.0.0.1:8080", "https://127.0.0.1", "https://[::1]", "https://example.com:443", "https://u:p@example.com", "https://example.com/path", "https://example.com/./", "https://example.com/a/../", "https://example.com?key=x", "https://example.com/#x", " https://example.com", "https://example.com\\x"] { assert!(origin(bad).is_err(), "{bad}"); }
     }
     #[test] fn every_server_state_fits_the_sdk_badge_byte_limit(){
-        for phase in [Phase::Stopped,Phase::Preparing,Phase::CheckingNode,Phase::CheckingVersion,Phase::Missing,Phase::Installed,Phase::Starting,Phase::Running,Phase::Elsewhere,Phase::Unreachable,Phase::Permission,Phase::Error]{let server=LocalServer{phase,..Default::default()};assert!(server.label().len()<=32,"a server state would stop rendering under the SDK badge limit");}
+        for phase in [Phase::Stopped,Phase::Preparing,Phase::PreparingRuntime,Phase::Installed,Phase::Starting,Phase::Running,Phase::Elsewhere,Phase::Unreachable,Phase::Permission,Phase::Error]{let server=LocalServer{phase,..Default::default()};assert!(server.label().len()<=32,"a server state would stop rendering under the SDK badge limit");}
     }
     #[test] fn private_links_stay_on_the_configured_origin() {
         let token = "a".repeat(43); let link = format!("https://example.com/link#token={token}");

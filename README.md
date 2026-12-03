@@ -9,7 +9,7 @@ answer history and attachment links.
 Filter titles or agents, switch between unread, pending, settled and archived
 threads, mark read/unread, and settle a thread with a reply.
 
-Extension **4.1.2** requires **Pitwall 0.9.2 or later** and **Agention 0.9.0
+Extension **4.2.0** requires **Pitwall 0.9.3 or later** and **Agention 0.9.0
 with general API 10**. The included server and optional agent plugins are pinned to 0.9.1.
 See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/main/docs/upstream-compatibility.md) for tested
 native coverage and features that open in Agention’s web UI. Native tools include message search and filters, saved views, tags, registration
@@ -21,8 +21,11 @@ approval/rejection/revocation, and bounded project-file transfers.
 
 Setup guides one step at a time. Choose **Set up on this computer** to use the
 included server, or **Use an existing server** to enter your server address.
-Local setup checks Node.js 24 or later, starts the included server through
-Pitwall's approved Programs flow, and guides browser sign-in. Create an operator
+Local setup prepares HTTPS, downloads a private, verified Node.js runtime, starts
+the included server through Pitwall's approved Programs flow, and guides browser
+sign-in. No Node.js or npm installation is needed. **Connect through Tailscale**
+is a separate setup choice for an existing HTTPS tailnet server; on macOS,
+**Open Tailscale** launches the installed app. Create an operator
 API key on that server with `threads:read`, `threads:write` and `sessions:read`,
 then paste it into the secure field and connect.
 
@@ -139,17 +142,26 @@ agent queues or send prompts to agents.
 
 The package includes the exact published **@wayfarerlabs/agention 0.9.1** server
 and web UI, embedded in the component. It downloads no server package at runtime
-and runs no npm command. Node.js **24 or later** must already be installed.
-The [vendoring receipt](https://github.com/pitwalls/pitwall-agention/blob/v4.1.0/vendor/agention-server.json)
+and runs no npm command. A private **Node.js 24.23.0** runtime is downloaded once
+for your platform, with both download and executable hashes pinned in the signed
+extension. It is reused after verification on later starts; no system Node.js or
+npm installation is needed. The runtime download requires internet access the
+first time. Supported targets are macOS, Linux and Windows on x86-64 and ARM64.
+The [vendoring receipt](https://github.com/pitwalls/pitwall-agention/blob/main/vendor/agention-server.json)
 records the published archive and every member hash. `NOTICE` retains the upstream
 MIT license and third-party notices. Reproduce the pinned import with
 `python3 scripts/vendor-server.py`.
 
-**Start included server** checks Node, verifies/materializes the 19 distribution
-files into the extension's private `files/server/agention-0.9.1/` directory,
-checks the official CLI version and requests a managed process. Files are prepared
-only while stopped. Every exact command has its own Programs approval; denied or
-failed checks stop the sequence. Database and secure key are preserved.
+**Set up on this computer** continues from approved HTTPS preparation to runtime
+preparation and the server start request, without a second Start click. The 19
+server distribution files live in the extension's private
+`files/server/agention-0.9.1/` directory; the runtime lives in its private `bin/`
+directory. Files are prepared only while stopped. Each exact native command
+still needs Programs approval. Denied or failed preparation stays visible with
+an explanation. Database and secure key are preserved. The runtime receipt and
+licenses are in `vendor/node-runtime.json` and `vendor/node-*-LICENSE.txt`;
+`python3 scripts/prepare-node-runtime.py --help` describes reproducible asset
+preparation from SHA-pinned official Node.js archives.
 
 The upstream [origin contract](https://github.com/WayfarerLabs/agention/blob/v0.9.0/packages/api/src/origin.ts)
 requires HTTPS, including for local passkeys. `https://localhost:8443` is valid
@@ -174,9 +186,11 @@ the reviewed public CA only after agent integration is allowed; existing profile
 certificate roots are kept, and existing agents need a restart after changing this
 connection or certificate environment.
 
-Programs supervises the process and retries crashes. Start is remembered in
-private storage and resumes when enabled with Programs allowed. **Stop server**
-clears that choice. Permission revocation, disabling/removal and quitting Pitwall
+Programs supervises the process and retries crashes. **Start automatically with
+Agention** is enabled by default and remembered in private storage; a configured
+local server resumes when the extension is enabled with Programs allowed.
+Disabling that option prevents automatic startup. **Stop server** is respected
+until you explicitly start again. Permission revocation, disabling/removal and quitting Pitwall
 stop managed processes. An occupied listener is reported as **Running elsewhere**;
 **Stop monitoring** leaves that external process alone, and local first-sign-in
 commands cannot issue credentials for it.

@@ -19,7 +19,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "agention"
-version = "4.1.2"
+version = "4.2.0"
 dependencies = [
  "pitwall-extension",
  "pitwall-extension-test",
@@ -1403,8 +1403,8 @@ dependencies = [
 
 [[package]]
 name = "pitwall-core"
-version = "0.9.2"
-source = "git+https://github.com/pitwalls/pitwall?rev=756979bbc160827bffa368e9950fedfd16e0f653#756979bbc160827bffa368e9950fedfd16e0f653"
+version = "0.9.3"
+source = "git+https://github.com/pitwalls/pitwall?rev=7050a93fe8d43aa2f3da08a1c529abd1f622a2a4#7050a93fe8d43aa2f3da08a1c529abd1f622a2a4"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -1432,8 +1432,8 @@ dependencies = [
 
 [[package]]
 name = "pitwall-detect"
-version = "0.9.1"
-source = "git+https://github.com/pitwalls/pitwall?rev=756979bbc160827bffa368e9950fedfd16e0f653#756979bbc160827bffa368e9950fedfd16e0f653"
+version = "0.9.3"
+source = "git+https://github.com/pitwalls/pitwall?rev=7050a93fe8d43aa2f3da08a1c529abd1f622a2a4#7050a93fe8d43aa2f3da08a1c529abd1f622a2a4"
 dependencies = [
  "alacritty_terminal",
  "regex",
@@ -1444,7 +1444,7 @@ dependencies = [
 [[package]]
 name = "pitwall-extension"
 version = "0.1.0"
-source = "git+https://github.com/pitwalls/pitwall?rev=756979bbc160827bffa368e9950fedfd16e0f653#756979bbc160827bffa368e9950fedfd16e0f653"
+source = "git+https://github.com/pitwalls/pitwall?rev=7050a93fe8d43aa2f3da08a1c529abd1f622a2a4#7050a93fe8d43aa2f3da08a1c529abd1f622a2a4"
 dependencies = [
  "pitwall-extension-macros",
  "serde",
@@ -1455,7 +1455,7 @@ dependencies = [
 [[package]]
 name = "pitwall-extension-macros"
 version = "0.1.0"
-source = "git+https://github.com/pitwalls/pitwall?rev=756979bbc160827bffa368e9950fedfd16e0f653#756979bbc160827bffa368e9950fedfd16e0f653"
+source = "git+https://github.com/pitwalls/pitwall?rev=7050a93fe8d43aa2f3da08a1c529abd1f622a2a4#7050a93fe8d43aa2f3da08a1c529abd1f622a2a4"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1464,8 +1464,8 @@ dependencies = [
 
 [[package]]
 name = "pitwall-extension-test"
-version = "0.9.2"
-source = "git+https://github.com/pitwalls/pitwall?rev=756979bbc160827bffa368e9950fedfd16e0f653#756979bbc160827bffa368e9950fedfd16e0f653"
+version = "0.9.3"
+source = "git+https://github.com/pitwalls/pitwall?rev=7050a93fe8d43aa2f3da08a1c529abd1f622a2a4#7050a93fe8d43aa2f3da08a1c529abd1f622a2a4"
 dependencies = [
  "pitwall-core",
  "pitwall-tile-host",
@@ -1476,8 +1476,8 @@ dependencies = [
 
 [[package]]
 name = "pitwall-proto"
-version = "0.9.1"
-source = "git+https://github.com/pitwalls/pitwall?rev=756979bbc160827bffa368e9950fedfd16e0f653#756979bbc160827bffa368e9950fedfd16e0f653"
+version = "0.9.3"
+source = "git+https://github.com/pitwalls/pitwall?rev=7050a93fe8d43aa2f3da08a1c529abd1f622a2a4#7050a93fe8d43aa2f3da08a1c529abd1f622a2a4"
 dependencies = [
  "serde",
  "serde_json",
@@ -1486,8 +1486,8 @@ dependencies = [
 
 [[package]]
 name = "pitwall-tile-host"
-version = "0.9.1"
-source = "git+https://github.com/pitwalls/pitwall?rev=756979bbc160827bffa368e9950fedfd16e0f653#756979bbc160827bffa368e9950fedfd16e0f653"
+version = "0.9.3"
+source = "git+https://github.com/pitwalls/pitwall?rev=7050a93fe8d43aa2f3da08a1c529abd1f622a2a4#7050a93fe8d43aa2f3da08a1c529abd1f622a2a4"
 dependencies = [
  "bytes",
  "notify",

@@ -1,6 +1,6 @@
 [package]
 name = "agention"
-version = "4.1.2"
+version = "4.2.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/pitwalls/pitwall-agention"
@@ -14,7 +14,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # Public SDK; update its revision together with .pitwall-sdk-rev and the test harness.
-pitwall-extension = { git = "https://github.com/pitwalls/pitwall", rev = "756979bbc160827bffa368e9950fedfd16e0f653" }
+pitwall-extension = { git = "https://github.com/pitwalls/pitwall", rev = "7050a93fe8d43aa2f3da08a1c529abd1f622a2a4" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -23,7 +23,7 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 # Runs the built tile.wasm in Pitwall's own tile runtime (tests/).
-pitwall-extension-test = { git = "https://github.com/pitwalls/pitwall", rev = "756979bbc160827bffa368e9950fedfd16e0f653" }
+pitwall-extension-test = { git = "https://github.com/pitwalls/pitwall", rev = "7050a93fe8d43aa2f3da08a1c529abd1f622a2a4" }
 serde_json = "1"
 
 # Small and quick to load: Pitwall compiles the component on first start.
