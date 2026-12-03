@@ -106,3 +106,23 @@ fn temporary_failure_returns_to_connected_after_automatic_recovery() {
     tile.wait_for_text("Your inbox is connected to this server.",Duration::from_secs(3));
     assert!(tile.find_key("connection-retry").is_none());
 }
+
+#[test]
+fn tailscale_onboarding_is_visible_before_a_key_or_network_failure() {
+    let tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://inbox.tail123.ts.net").setup();
+    assert!(tile.find_key("tailscale-onboarding").is_some());
+    assert!(tile.text_snapshot().contains("Before connecting, open Tailscale"));
+    assert!(tile.programs_run().is_empty());
+}
+
+#[test]
+fn page_actions_keep_feedback_visible_even_when_toasts_are_rate_limited() {
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://operator.example").setup();
+    tile.click_key("open-server");
+    assert!(tile.text_snapshot().contains("Page not opened"));
+    tile.grant("show");
+    for _ in 0..5 { tile.click_key("open-server"); }
+    assert!(tile.text_snapshot().contains("Opening the page in Pitwall"));
+}

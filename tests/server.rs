@@ -120,3 +120,17 @@ fn first_signin_explains_its_disabled_browser_permission() {
  assert!(!t.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenBrowser{..})));
  assert_eq!(runs(&t,"passkey-link"),0);
 }
+
+#[test]
+fn returning_to_security_with_a_running_secure_server_continues_without_renewal() {
+    let mut t = harness().setup();
+    start(&mut t);
+    let before = runs(&t, "serve");
+    t.click_key("setup-back");
+    assert!(t.find_key("local-security-next").is_some(), "{}", t.text_snapshot());
+    assert!(t.find_key("prepare-local-https").is_none());
+    assert!(!t.text_snapshot().contains("Stop the local server before preparing"));
+    t.click_key("local-security-next");
+    assert!(t.find_key("setup-server-next").is_some());
+    assert_eq!(runs(&t, "serve"), before);
+}

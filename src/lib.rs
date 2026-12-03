@@ -31,6 +31,7 @@ struct Inbox {
     local_https: local_https::LocalHttps,
     server_state: ServerState,
     setup_notice: Option<String>,
+    action_feedback: Option<(Tone, String)>,
     setup_flow: setup::Flow,
     setup_plugins: bool,
     setup_connection: bool,

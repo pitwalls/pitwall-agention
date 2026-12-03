@@ -90,7 +90,21 @@ impl Inbox {
     pub(super) fn local_server_init(&mut self, cx: &mut Cx<Self>) {
         self.local_server.enabled = storage::get_json::<bool>(ENABLED).ok().flatten().unwrap_or(false);
         self.local_server.programs_granted = cx.is_granted("programs");
-        if self.local_server.enabled && self.local_server.programs_granted { self.local_https.resume_server=true;self.prepare_local_https(cx); }
+        if self.local_server.enabled && self.local_server.programs_granted {
+            self.local_https.info = programs::local_https_status(NAME).ok();
+            {
+                let status = programs::status(NAME);
+                if matches!(status.state, State::Running | State::Starting | State::Asking) {
+                    self.local_server.native = status.state;
+                    self.local_server.pid = status.pid;
+                    self.local_server.phase = if status.state == State::Running { Phase::Running } else { Phase::Starting };
+                    self.setup_flow = setup::Flow::LocalRuntime;
+                    self.probe_local(cx);
+                    return;
+                }
+            }
+            self.local_https.resume_server=true; self.prepare_local_https(cx);
+        }
     }
     fn cancel_local_probe(&mut self, cx: &mut Cx<Self>) {
         self.local_server.epoch += 1;
@@ -101,6 +115,7 @@ impl Inbox {
     fn local_problem(&mut self, message: &str) {
         self.local_server.phase = Phase::Error;
         self.local_server.notice = Some(message.into());
+        ui::toast(message, Tone::Bad);
         if self.local_server.intent == Intent::Start && !self.local_server.active() {
             self.local_server.enabled = false; let _ = storage::delete(ENABLED);
         }
@@ -146,6 +161,7 @@ impl Inbox {
         self.local_server.enabled = true;
         self.local_server.native = State::Asking;
         self.local_server.phase = Phase::Starting;
+        ui::toast("Starting the included server. Review its command approval in Pitwall.", Tone::Info);
         self.local_server.operator = None;
         self.local_server.probes = 0;
         if let Err(e) = programs::start(NAME, &start_command(), Some(&address)) {
@@ -154,7 +170,7 @@ impl Inbox {
         }
         cx.notify();
     }
-    fn stop_local(&mut self, cx: &mut Cx<Self>) {
+    pub(super) fn stop_local(&mut self, cx: &mut Cx<Self>) {
         self.local_server.enabled = false;
         self.local_server.preparation=None;
         if let Some(timer)=self.local_server.preparing.take(){cx.cancel(timer);}
@@ -214,6 +230,12 @@ impl Inbox {
             if epoch != t.local_server.epoch || !t.local_server.running() { return; }
             t.local_server.probe = None;
             #[derive(serde::Deserialize)] struct Session { operator_exists: bool }
+            let failure = match &result {
+                Err(net::Error::Denied(_)) => "The local process is running, but network access is blocked. Allow network access in Permissions, then refresh status.",
+                Err(net::Error::Failed(why)) if ["certificate", "tls", "ssl"].iter().any(|w| why.to_ascii_lowercase().contains(w)) => "The local process is running, but its HTTPS certificate could not be verified. Stop the server, return to Secure access, and prepare it again.",
+                Err(net::Error::TimedOut) => "The local server did not respond in time. Wait for startup, then refresh status. If it keeps failing, check its Log in Programs.",
+                _ => "The process is running, but its HTTPS address did not answer. Check the trusted certificate and secure address, then refresh its status.",
+            };
             let operator = result.ok().filter(|r| r.ok()).and_then(|r| r.json::<Session>().ok()).map(|s| s.operator_exists);
             if let Some(exists) = operator {
                 t.local_server.operator = Some(exists);
@@ -222,7 +244,8 @@ impl Inbox {
             } else {
                 t.local_server.probes += 1;
                 t.local_server.phase = Phase::Unreachable;
-                t.local_server.notice = Some("The process is running, but its HTTPS address did not answer. Check the trusted certificate and secure address, then refresh its status.".into());
+                if t.local_server.notice.as_deref() != Some(failure) { ui::toast(failure, Tone::Warn); }
+                t.local_server.notice = Some(failure.into());
                 if t.local_server.probes < 8 {
                     let delay = u64::from(t.local_server.probes).min(5);
                     t.local_server.retry = cx.after(Duration::from_secs(delay), |t: &mut Inbox, cx| { t.local_server.retry = None; t.probe_local(cx); });
@@ -278,9 +301,10 @@ impl Inbox {
     pub(super) fn local_notice(&self)->Option<String>{self.local_server.notice.clone()}
     pub(super) fn render_first_sign_in(&self,cx:&mut Cx<Self>)->AnyElement {
         let ready=self.local_server.running() && self.local_server.pid.is_some() && self.local_server.operator==Some(false) && cx.is_granted("show.browser") && self.local_server.pending.is_none();
-        v_flex().gap_2()
+        v_flex().w_full().min_w(px(0.)).gap_2()
+            .children(self.local_server.pending.is_some().then(|| banner(Tone::Info,"Preparing the private sign-in link. Review any pending command approval in Pitwall.")))
             .children((!cx.is_granted("show.browser")).then(|| v_flex().gap_2()
-                .child(text("Allow external browser links to open the private one-use passkey sign-in. Your link is not stored in a web tile.").text_sm().text_color(Token::Text2))
+                .child(text("Allow external browser links to open the private one-use passkey sign-in. Your link is not stored in a web tile.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button("Allow secure sign-in").id("allow-first-sign-in").small().on_click(cx.listener(|t:&mut Inbox,_,cx| {
                     t.setup_notice=settings::open_permission("show.browser").err().map(|_|"Allow external browser links in Manage → Permissions, then retry.".into());cx.notify();
                 })))))
@@ -290,26 +314,27 @@ impl Inbox {
     pub(super) fn render_local_signin_help(&self,cx:&mut Cx<Self>)->AnyElement{
         let ready=self.local_server.running()&&self.local_server.pid.is_some()&&self.local_server.operator==Some(true)&&cx.is_granted("show.browser")&&self.local_server.pending.is_none();
         self.section("local-signin-help","Cannot sign in at this local address?",false,cx)
-            .child(text("Passkeys belong to a server address. If this preserved database used another address, approve the official local recovery command to add a passkey here. Existing credentials are kept.").text_sm().text_color(Token::Text2))
+            .child(text("Passkeys belong to a server address. If this preserved database used another address, approve the official local recovery command to add a passkey here. Existing credentials are kept.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
             .child(button("Add a passkey here").id("recover-local-sign-in").disabled(!ready).on_click(cx.listener(|t:&mut Inbox,_,cx|t.run_local_step(Step::RecoverLink,recovery_link_command(),cx)))).into_any()
     }
     pub(super) fn render_local_server(&mut self, cx: &mut Cx<Self>) -> AnyElement {
         let busy = self.local_server.pending.is_some() || self.local_server.preparation.is_some();
         let running = self.local_server.active();
         let grant = cx.is_granted("programs");
-        let mut panel = v_flex().id("local-server").gap_2()
+        let mut panel = v_flex().id("local-server").w_full().min_w(px(0.)).gap_2()
+            .children(busy.then(|| banner(Tone::Info,"Preparing the included server. Review any pending command approval in Pitwall; this step continues after approval.")))
             .child(badge(self.local_server.label()).tone(if self.local_server.needs_attention() { Tone::Warn } else { Tone::Info }))
             .children((!grant).then(|| banner(Tone::Warn,"Allow Programs in Permissions to start the included server. Pitwall asks before each exact command.")))
             .children(self.local_server.notice.clone().map(|s| banner(Tone::Warn,s)));
         if !cx.is_granted("net"){
-            return panel.child(text("Allow network access so Pitwall can check this server and connect your inbox.").text_sm().text_color(Token::Text2))
+            return panel.child(text("Allow network access so Pitwall can check this server and connect your inbox.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button("Allow inbox connection").id("allow-local-net").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_notice=settings::open_permission("net").err().map(|_|"Allow network access in Manage → Permissions, then retry.".into());cx.notify();}))).into_any();
         }
         if self.local_server.notice.as_deref().is_some_and(|s|s.contains("Node.js")) {
             panel=panel.child(button("Get Node.js").id("get-node").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_web("https://nodejs.org/en/download".into());cx.notify();})));
         }
         if !running {
-            panel=panel.child(text("Agention 0.9.1 is included. Node.js 24 or later is required on this computer.").text_sm().text_color(Token::Text2))
+            panel=panel.child(text("Agention 0.9.1 is included. Node.js 24 or later is required on this computer.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button(if busy { "Preparing server…" } else { "Start included server" }).id("start-local").primary().disabled(!grant || busy).on_click(cx.listener(|t:&mut Inbox,_,cx| t.check_local(Intent::Start,cx))));
             if busy {panel=panel.child(button("Cancel preparation").id("stop-local").small().on_click(cx.listener(|t:&mut Inbox,_,cx|t.stop_local(cx))));}
         } else {
