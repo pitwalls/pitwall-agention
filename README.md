@@ -9,7 +9,7 @@ answer history and attachment links.
 Filter titles or agents, switch between unread, pending, settled and archived
 threads, mark read/unread, and settle a thread with a reply.
 
-Extension **4.2.0** requires **Pitwall 0.9.3 or later** and **Agention 0.9.0
+Extension **4.2.1** requires **Pitwall 0.9.3 or later** and **Agention 0.9.0
 with general API 10**. The included server and optional agent plugins are pinned to 0.9.1.
 See the [upstream compatibility matrix](https://github.com/pitwalls/pitwall-agention/blob/main/docs/upstream-compatibility.md) for tested
 native coverage and features that open in Agention’s web UI. Native tools include message search and filters, saved views, tags, registration
