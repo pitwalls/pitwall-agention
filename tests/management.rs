@@ -3,7 +3,7 @@ use fake::Operator;
 use pitwall_extension_test::{ConnState,Element,Harness,Session,UiRequest};
 use serde_json::json;
 use std::{sync::Arc,time::Duration};
-fn start(fake:Arc<Operator>)->Session{Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server","https://operator.example").secret("apiKey","test-operator-key").grant("net").grant("show.browser").serve(move|r,p|fake.handle(r,p)).open("main")}
+fn start(fake:Arc<Operator>)->Session{Harness::build(env!("CARGO_MANIFEST_DIR")).setting("server","https://operator.example").secret("apiKey","test-operator-key").grant("net").grant("show").serve(move|r,p|fake.handle(r,p)).open("main")}
 fn groups(fake:&Operator){fake.state.lock().unwrap().groups=vec![json!({"id":1,"name":"Development","color":"blue","sessions":1}),json!({"id":2,"name":"Review","color":"green","sessions":0})];}
 fn manage(tile:&mut Session){tile.click_key("advanced-tools").click_key("manage-connections");}
 #[test]
@@ -33,9 +33,9 @@ fn group_assignment_and_paginated_session_log_preserve_read_boundary(){
 #[test]
 fn attention_opens_native_registration_actions_and_scoped_web_fallback(){
  let fake=Arc::new(Operator::default());fake.state.lock().unwrap().pending_registrations=1;let mut tile=start(fake.clone());tile.click_key("agent-attention");
- assert!(tile.find_key("approve-9").is_some());assert!(tile.text_snapshot().contains("ABCDE-FGHJK"));assert!(!tile.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenBrowser{..})));
+ assert!(tile.find_key("approve-9").is_some());assert!(tile.text_snapshot().contains("ABCDE-FGHJK"));assert!(!tile.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenWeb{..})));
  tile.toggle("confirm-history");fake.state.lock().unwrap().extra_status=Some(404);tile.click_key("approve-9");
- assert!(tile.text_snapshot().contains("sessions:approve"));tile.click_key("web-sessions");assert!(tile.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenBrowser{url}if url.as_str()=="https://operator.example/sessions")));
+ assert!(tile.text_snapshot().contains("sessions:approve"));tile.click_key("web-sessions");assert!(tile.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenWeb{url}if url.as_str()=="https://operator.example/sessions")));
  assert!(fake.state.lock().unwrap().registration_decision.is_none());
 }
 #[test]
@@ -95,7 +95,7 @@ fn a_pending_log_request_prevents_switching_to_another_sessions_log(){
 #[test]
 fn browser_only_tools_use_contextual_routes_without_forbidden_api_requests(){
  let fake=Arc::new(Operator::default());let mut tile=start(fake.clone());tile.click_key("web-thread-tools");tile.click_key("new-thread").click_key("web-compose-tools");
- assert!(tile.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenBrowser{url}if url.as_str()=="https://operator.example/t/7")));
- assert!(tile.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenBrowser{url}if url.as_str()=="https://operator.example/sessions/builder/agent-one")));
+ assert!(tile.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenWeb{url}if url.as_str()=="https://operator.example/t/7")));
+ assert!(tile.ui_requests().iter().any(|r|matches!(r,UiRequest::OpenWeb{url}if url.as_str()=="https://operator.example/sessions/builder/agent-one")));
  assert!(!fake.state.lock().unwrap().requests.iter().any(|(_,url,_)|url.contains("/api/web/")||url.contains("/api/settings")||url.contains("/api/drafts")));
 }

@@ -28,9 +28,14 @@ impl Inbox {
         v_flex().gap_3()
             .child(form_row("API key").child(secret_field("apiKey").id("api-key-field").placeholder("Paste your operator API key")))
             .child(text("Key scopes: threads:read, threads:write and sessions:read. Pitwall stores the key securely.").text_sm().text_color(Token::Text2))
-            .child(button(if cx.is_granted("net"){ "Connect inbox" }else{"Allow inbox connection"}).id("check-connection").primary().disabled(matches!(self.server_state, ServerState::Checking) || self.refreshing)
+            .child(text(if settings::secret_set("apiKey") { "API key saved. Connect to verify it with this server." } else { "Create a key on this server, then paste it here." }).id("api-key-status").text_sm().text_color(Token::Text2))
+            .child(button(if matches!(self.server_state, ServerState::Checking) || self.refreshing { "Checking connection…" } else if cx.is_granted("net"){ "Connect inbox" }else{"Allow inbox connection"}).id("check-connection").primary().disabled(matches!(self.server_state, ServerState::Checking) || self.refreshing)
                 .on_click(cx.listener(|t:&mut Inbox,_,cx|{if !cx.is_granted("net"){t.setup_notice=settings::open_permission("net").err().map(|_|"Allow network access in Manage → Permissions, then retry.".into());}else{t.restart(cx);}cx.notify();})))
-            .child(button("Create API key in browser").id("open-server").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_browser(format!("{}/settings/api-keys",t.server));cx.notify();})))
+            .child(h_flex().flex_wrap().gap_2()
+                .child(button("Create API key in Pitwall").id("open-server").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_web(format!("{}/settings/api-keys",t.server));cx.notify();})))
+                .child(button("Open in browser").id("open-server-external").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{
+                    t.setup_notice=show::browser(&format!("{}/settings/api-keys",t.server)).err().map(|_|"Allow external browser links in Manage → Permissions to continue there.".into());cx.notify();
+                }))))
             .into_any()
     }
     pub(super) fn render_setup(&mut self, cx: &mut Cx<Self>) -> AnyElement {
@@ -44,9 +49,12 @@ impl Inbox {
             if self.setup_plugins {page=page.child(self.render_plugins(cx));}
             page=page.child(self.section("setup-more","More",false,cx)
                 .child(button("Manage local server").id("setup-local").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_connection=true;t.setup_flow=Flow::LocalRuntime;cx.notify();})))
-                .children([("Passkeys","passkeys"),("API keys","api-keys"),("Voice and dictation","voice"),("Notifications","notifications"),("Storage","storage")].into_iter().map(|(label,slug)|button(label).id(format!("web-settings-{slug}")).small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_browser(format!("{}/settings/{slug}",t.server));cx.notify();})))));
+                .children([("Passkeys","passkeys"),("API keys","api-keys"),("Voice and dictation","voice"),("Notifications","notifications"),("Storage","storage")].into_iter().map(|(label,slug)|button(label).id(format!("web-settings-{slug}")).small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_web(format!("{}/settings/{slug}",t.server));cx.notify();})))));
         } else {
             let (step,title)=match self.setup_flow {Flow::Choose=>("Choose a connection","Set up Agention"),Flow::LocalSecurity=>("Step 1 of 4","Secure this local server"),Flow::LocalRuntime=>("Step 2 of 4","Start your included server"),Flow::LocalSignIn=>("Step 3 of 4","Sign in securely"),Flow::LocalKey=>("Step 4 of 4","Connect your inbox"),Flow::ExistingAddress=>("Step 1 of 2","Your server address"),Flow::ExistingKey=>("Step 2 of 2","Connect your inbox")};
+            if let Some(current)=match self.setup_flow {Flow::LocalSecurity=>Some(0),Flow::LocalRuntime=>Some(1),Flow::LocalSignIn=>Some(2),Flow::LocalKey=>Some(3),_=>None} {
+                page=page.child(h_flex().id("local-setup-progress").flex_wrap().gap_2().children(["Secure access","Start server","Sign in","API key"].into_iter().enumerate().map(|(i,label)|text(format!("{} · {label}",i+1)).text_sm().text_color(if i==current{Token::Text}else{Token::Text3}))));
+            }
             page=page.child(text(step).text_sm().text_color(Token::Text3)).child(text(title).font_semibold());
             if matches!(self.setup_flow,Flow::ExistingAddress|Flow::ExistingKey|Flow::LocalSignIn|Flow::LocalKey) && !cx.is_granted("net"){page=page.child(banner(Tone::Warn,"Allow network access to this server in Permissions to connect."));}
             match self.setup_flow {
@@ -69,27 +77,31 @@ impl Inbox {
                 }
                 Flow::LocalSignIn=>{
                     if self.local_operator()==Some(false){page=page.child(text("Create your first passkey in the browser. The one-use sign-in link is opened privately.").text_sm().text_color(Token::Text2)).child(self.render_first_sign_in(cx));}
-                    else {page=page.child(text("Sign in with your passkey, then create an operator API key in the browser.").text_sm().text_color(Token::Text2)).child(button("Open sign-in and API keys").id("open-server").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_browser(format!("{}/settings/api-keys",t.server));cx.notify();})));}
+                    else {page=page.child(text("Sign in with your passkey, then create an operator API key in the browser.").text_sm().text_color(Token::Text2)).child(button("Open sign-in and API keys").id("open-server").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_web(format!("{}/settings/api-keys",t.server));cx.notify();})));}
                     if self.local_operator()!=Some(false){page=page.children(self.local_notice().map(|s|banner(Tone::Warn,s))).child(self.render_local_signin_help(cx));}
                     page=page.child(button("I have my API key").id("setup-key-next").on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_flow=Flow::LocalKey;cx.notify();})));
                 }
                 Flow::LocalKey|Flow::ExistingKey=>{
-                    page=page.child(self.setup_key(cx));
+                    page=page.child(text(format!("Connecting to {}",self.server)).id("connection-address").text_sm().text_color(Token::Text2)).child(self.setup_key(cx));
                     if self.error.is_some() {page=page.child(banner(Tone::Warn,self.error.clone().unwrap_or_default()));}
-                    if let ServerState::Failed(why)=&self.server_state {page=page.child(text(why.clone()).id("connection-detail").text_sm());}
+                    if let ServerState::Failed(why)=&self.server_state {if self.error.as_ref()!=Some(why){page=page.child(text(why.clone()).id("connection-detail").text_sm());}}
                     if matches!(self.server_state,ServerState::Unsupported){page=page.child(banner(Tone::Warn,"API version mismatch. Use Agention 0.9.0 or later with general API 10."));}
                 }
             }
             if self.setup_flow!=Flow::Choose {page=page.child(button("Back").id("setup-back").small().disabled(self.local_https_busy()).on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_notice=None;t.setup_flow=match t.setup_flow{Flow::LocalRuntime=>Flow::LocalSecurity,Flow::LocalSignIn=>Flow::LocalRuntime,Flow::LocalKey=>Flow::LocalSignIn,Flow::ExistingKey=>Flow::ExistingAddress,_=>Flow::Choose};cx.notify();})));}
         }
         if connected && self.setup_connection {page=page.child(button("Keep current connection").id("cancel-connection-change").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_connection=false;cx.notify();})));}
+        page=page.child(self.render_connection_help(cx));
         page.children(self.setup_notice.clone().map(|s|banner(Tone::Warn,s))).into_any()
     }
-    pub(super) fn open_browser(&mut self, url: String) {
-        self.setup_notice = match show::browser(&url) {
+    pub(super) fn open_web(&mut self, url: String) {
+        self.setup_notice = match show::web(&url) {
             Ok(()) => None,
-            Err(HostError::Denied) => Some("Allow opening browser links in Permissions below, then try again.".into()),
-            Err(_) => Some("Could not open Agention in the browser. Check the address and try again.".into()),
+            Err(HostError::Denied) => {
+                let _ = settings::open_permission("show");
+                Some("Allow opening pages in Pitwall in Manage → Permissions, then try again.".into())
+            },
+            Err(_) => Some("Could not open the page in Pitwall. Check the address and try again.".into()),
         };
     }
 
@@ -101,6 +113,10 @@ impl Inbox {
         let result = cx.fetch(request, move |t, response, cx| {
             if generation != t.generation { return; }
             match response {
+                Ok(response) if response.status >= 500 => {
+                    t.server_state = ServerState::Available;
+                    t.server_unavailable(response.status, cx);
+                }
                 Ok(response) if response.header("Agention-API").is_none() => {
                     t.server_state = ServerState::Unsupported;
                     t.problem("Use Agention 0.9.0 or later. Its general API must return the Agention-API header; check your server version and reverse proxy.", true);
@@ -117,16 +133,12 @@ impl Inbox {
                     }
                 }
                 Ok(response) => { t.server_state = ServerState::Available; t.response(Ok(response), cx); }
-                Err(net::Error::Denied(_)) => t.discovery_failed("Allow network access to this server in Permissions below, then check the connection."),
-                Err(_) => t.discovery_failed("The server could not be reached. Check that it is running and the address is correct."),
+                Err(error) => t.connection_failed(&error),
             }
             cx.notify();
         });
         if let Err(error) = result {
-            self.discovery_failed(match error {
-                net::Error::Denied(_) => "Allow network access to this server in Permissions below, then check the connection.",
-                _ => "Could not start the server check. Check its network permission and try again.",
-            });
+            self.connection_failed(&error);
         }
     }
     fn discovery_failed(&mut self, reason: &str) {

@@ -278,7 +278,13 @@ impl Inbox {
     pub(super) fn local_notice(&self)->Option<String>{self.local_server.notice.clone()}
     pub(super) fn render_first_sign_in(&self,cx:&mut Cx<Self>)->AnyElement {
         let ready=self.local_server.running() && self.local_server.pid.is_some() && self.local_server.operator==Some(false) && cx.is_granted("show.browser") && self.local_server.pending.is_none();
-        v_flex().gap_2().child(button("Set up first sign-in").id("first-local-sign-in").primary().disabled(!ready).on_click(cx.listener(|t:&mut Inbox,_,cx|t.run_local_step(Step::FirstLink,first_link_command(),cx))))
+        v_flex().gap_2()
+            .children((!cx.is_granted("show.browser")).then(|| v_flex().gap_2()
+                .child(text("Allow external browser links to open the private one-use passkey sign-in. Your link is not stored in a web tile.").text_sm().text_color(Token::Text2))
+                .child(button("Allow secure sign-in").id("allow-first-sign-in").small().on_click(cx.listener(|t:&mut Inbox,_,cx| {
+                    t.setup_notice=settings::open_permission("show.browser").err().map(|_|"Allow external browser links in Manage → Permissions, then retry.".into());cx.notify();
+                })))))
+            .child(button("Set up first sign-in").id("first-local-sign-in").primary().disabled(!ready).on_click(cx.listener(|t:&mut Inbox,_,cx|t.run_local_step(Step::FirstLink,first_link_command(),cx))))
             .children(self.local_server.notice.clone().map(|s|banner(Tone::Warn,s))).into_any()
     }
     pub(super) fn render_local_signin_help(&self,cx:&mut Cx<Self>)->AnyElement{
@@ -300,7 +306,7 @@ impl Inbox {
                 .child(button("Allow inbox connection").id("allow-local-net").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_notice=settings::open_permission("net").err().map(|_|"Allow network access in Manage → Permissions, then retry.".into());cx.notify();}))).into_any();
         }
         if self.local_server.notice.as_deref().is_some_and(|s|s.contains("Node.js")) {
-            panel=panel.child(button("Get Node.js").id("get-node").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_browser("https://nodejs.org/en/download".into());cx.notify();})));
+            panel=panel.child(button("Get Node.js").id("get-node").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.open_web("https://nodejs.org/en/download".into());cx.notify();})));
         }
         if !running {
             panel=panel.child(text("Agention 0.9.1 is included. Node.js 24 or later is required on this computer.").text_sm().text_color(Token::Text2))

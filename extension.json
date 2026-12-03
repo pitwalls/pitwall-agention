@@ -2,7 +2,7 @@
   "v": 2,
   "id": "agention",
   "name": "Agention",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "pitwall": ">=0.9.2",
   "icon": "inbox",
   "description": "Questions and replies from your agents",
@@ -66,7 +66,7 @@
       "reason": "To open your inbox with \u2318\u21e7U"
     },
     "show.browser": {
-      "reason": "To open your server\u2019s sign-in and API key pages in your browser"
+      "reason": "Open private one-use passkey sign-in links in your browser"
     },
     "agents.env": {
       "reason": "Connect newly started agents to this server with a stable session identity",
@@ -226,6 +226,9 @@
     },
     "files.write": {
       "reason": "Save new attachment files in the open project"
+    },
+    "show": {
+      "reason": "Open Agention pages inside Pitwall"
     }
   },
   "tagline": "One inbox for your agents",
