@@ -85,7 +85,7 @@ impl Inbox {
                         .child(self.connection_onboarding_hint());
                     page=page.child(button("Continue").id("setup-address-next").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{
                         t.server=settings::text("server").unwrap_or_default();
-                        match server::origin(&t.server){Ok(_) if t.setup_flow == Flow::Tailscale && !url::Url::parse(&t.server).ok().and_then(|u| u.host_str().map(str::to_owned)).is_some_and(|h| h.ends_with(".ts.net")) => { t.setup_notice = Some("Enter your Tailscale server's HTTPS .ts.net address, or choose local setup for this computer.".into()); },Ok(_)=>{t.setup_notice=None;t.setup_flow=Flow::ExistingKey;},Err(why)=>t.setup_notice=Some(why.into())};cx.notify();})));
+                        match server::origin(&t.server){Ok(_) if t.setup_flow == Flow::Tailscale && !url::Url::parse(&t.server).ok().and_then(|u| u.host_str().map(str::to_owned)).is_some_and(|h| h.ends_with(".ts.net")) => { t.setup_notice = Some("Enter your Tailscale server's HTTPS .ts.net address, or choose local setup for this computer.".into()); },Ok(origin)=>{t.server=origin;t.setup_notice=None;t.setup_flow=Flow::ExistingKey;},Err(why)=>t.setup_notice=Some(why.into())};cx.notify();})));
                 }
                 Flow::LocalRuntime=>{
                     page=page.child(self.render_local_server(cx));

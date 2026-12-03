@@ -145,3 +145,16 @@ fn tailscale_is_a_visible_setup_choice_without_a_saved_tailnet_address() {
     }
     assert!(tile.requests().is_empty());
 }
+
+#[test]
+fn tailscale_address_continue_keeps_page_urls_canonical_with_a_trailing_slash() {
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://inbox.tail123.ts.net/")
+        .grant("show").grant("show.browser").setup();
+    tile.click_key("setup-tailscale");
+    tile.click_key("setup-address-next");
+    tile.click_key("open-server");
+    assert!(tile.ui_requests().iter().any(|r| matches!(r, UiRequest::OpenWeb { url } if url == "https://inbox.tail123.ts.net/settings/api-keys")));
+    tile.click_key("open-server-external");
+    assert!(tile.ui_requests().iter().any(|r| matches!(r, UiRequest::OpenBrowser { url } if url.as_str() == "https://inbox.tail123.ts.net/settings/api-keys")));
+}

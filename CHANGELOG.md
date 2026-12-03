@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.2.1
+
+- Use the validated canonical server origin after the address step, preventing a trailing slash from producing double-slash page and API paths. Covers both Pitwall web tiles and the explicit external-browser fallback.
+
 ## 4.2.0
 
 - Prepare a private, SHA-verified Node.js 24.23.0 runtime for the included server; no separate Node.js or npm installation. Cache verification runs outside the UI thread.
