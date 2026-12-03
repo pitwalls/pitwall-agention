@@ -151,7 +151,7 @@
           "see": [
             "One inbox for your agents",
             "Choose a connection",
-            "The server is included in this extension."
+            "The server is included."
           ],
           "shot": "setup-first-install"
         },
@@ -1029,6 +1029,117 @@
             "Publish this release?"
           ],
           "shot": "compact"
+        }
+      ]
+    },
+    {
+      "name": "first-install-360",
+      "settings": {},
+      "size": [
+        360,
+        900
+      ],
+      "steps": [
+        {
+          "see": [
+            "Choose a connection",
+            "For a .ts.net server, open Tailscale first."
+          ],
+          "shot": "runtime-choose-360"
+        },
+        {
+          "click": "setup-tailscale",
+          "see": [
+            "server must already be available on that tailnet"
+          ],
+          "shot": "runtime-tailscale-360"
+        },
+        {
+          "click": "setup-back",
+          "see": [
+            "Choose a connection"
+          ]
+        },
+        {
+          "click": "setup-local",
+          "see": [
+            "Secure this local server"
+          ],
+          "shot": "runtime-local-360"
+        }
+      ]
+    },
+    {
+      "name": "first-install-640",
+      "settings": {},
+      "size": [
+        640,
+        900
+      ],
+      "steps": [
+        {
+          "see": [
+            "Choose a connection",
+            "For a .ts.net server, open Tailscale first."
+          ],
+          "shot": "runtime-choose-640"
+        },
+        {
+          "click": "setup-tailscale",
+          "see": [
+            "server must already be available on that tailnet"
+          ],
+          "shot": "runtime-tailscale-640"
+        },
+        {
+          "click": "setup-back",
+          "see": [
+            "Choose a connection"
+          ]
+        },
+        {
+          "click": "setup-local",
+          "see": [
+            "Secure this local server"
+          ],
+          "shot": "runtime-local-640"
+        }
+      ]
+    },
+    {
+      "name": "first-install-900",
+      "settings": {},
+      "size": [
+        900,
+        900
+      ],
+      "steps": [
+        {
+          "see": [
+            "Choose a connection",
+            "For a .ts.net server, open Tailscale first."
+          ],
+          "shot": "runtime-choose-900"
+        },
+        {
+          "click": "setup-tailscale",
+          "see": [
+            "server must already be available on that tailnet"
+          ],
+          "shot": "runtime-tailscale-900"
+        },
+        {
+          "click": "setup-back",
+          "see": [
+            "Choose a connection"
+          ]
+        },
+        {
+          "click": "setup-local",
+          "see": [
+            "Secure this local server"
+          ],
+          "shot": "runtime-local-900"
         }
       ]
     }

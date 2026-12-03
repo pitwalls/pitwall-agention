@@ -15,6 +15,18 @@ fn local(server: &str) -> bool {
 }
 
 impl Inbox {
+    pub(super) fn render_tailscale_setup(&self, cx: &mut Cx<Self>) -> AnyElement {
+        v_flex().w_full().min_w(px(0.)).gap_2()
+            .child(text("Connect Tailscale on this computer, then enter your Agention server's HTTPS .ts.net address below. The server must already be available on that tailnet.").text_sm().min_w(px(0.)).w_full())
+            .child(button("Open Tailscale").id("open-tailscale").on_click(cx.listener(|t: &mut Inbox, _, cx| {
+                t.open_tailscale(cx);
+            })))
+            .child(text("For a server running only on this computer, use Set up on this computer instead; Tailscale is optional.").text_sm().min_w(px(0.)).w_full().text_color(Token::Text2))
+            .into_any()
+    }
+}
+
+impl Inbox {
     pub(super) fn connection_onboarding_hint(&self) -> AnyElement {
         if tailscale(&self.server) {
             text("Before connecting, open Tailscale and connect to the same tailnet as your server. Keep Tailscale running while using this address.").id("tailscale-onboarding").text_sm().text_color(Token::Text2).min_w(px(0.)).into_any()

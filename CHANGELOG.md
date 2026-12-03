@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.2.0
+
+- Prepare a private, SHA-verified Node.js 24.23.0 runtime for the included server; no separate Node.js or npm installation. Cache verification runs outside the UI thread.
+- Continue directly from approved local HTTPS setup to server preparation and the exact startup approval, with persistent progress and errors.
+- Resume the configured local server automatically, with a saved automatic-start option and an explicit Stop that stays stopped.
+- Offer Connect through Tailscale during setup, macOS Open Tailscale, and guidance for an existing HTTPS tailnet server.
+- Require Pitwall 0.9.3 for native platform selection and verified private-runtime cache reuse.
+
 ## 4.1.2
 
 - Keep the latest page action feedback visible at the top of Setup, alongside best-effort toasts.

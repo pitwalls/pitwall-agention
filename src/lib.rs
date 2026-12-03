@@ -4,6 +4,7 @@ mod setup;
 mod connection;
 mod plugins;
 mod server;
+mod runtime;
 mod local_https;
 mod bundled_server;
 mod advanced;
@@ -28,6 +29,7 @@ struct Inbox {
     bulk: bulk::Bulk,
     server: String,
     local_server: server::LocalServer,
+    runtime: runtime::Runtime,
     local_https: local_https::LocalHttps,
     server_state: ServerState,
     setup_notice: Option<String>,
@@ -75,6 +77,7 @@ impl Tile for Inbox {
         self.plugins.event(event);
         if matches!(event, Event::ProgramFinished(_)) { cx.notify(); }
         if matches!(event, Event::SettingsChanged(_) | Event::GrantsChanged(_)) { self.plugins.environment(); }
+        if self.runtime_event(event, cx) { return; }
         if self.local_https_event(event,cx) { return; }
         if self.local_server_event(event, cx) { return; }
         match event {

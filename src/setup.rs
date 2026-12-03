@@ -13,7 +13,7 @@ pub enum ServerState {
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Flow {
-    #[default] Choose, LocalSecurity, LocalRuntime, LocalSignIn, LocalKey, ExistingAddress, ExistingKey,
+    #[default] Choose, LocalSecurity, LocalRuntime, LocalSignIn, LocalKey, ExistingAddress, ExistingKey, Tailscale,
 }
 
 impl Inbox {
@@ -51,6 +51,9 @@ impl Inbox {
         let mut page=v_flex().id("setup").w_full().min_w(px(0.)).gap_3().p_3().child(text("One inbox for your agents").font_semibold())
             .children(self.action_feedback.clone().map(|(tone, message)| banner(tone, message)))
             .children(self.setup_notice.clone().map(|message| banner(Tone::Warn, message)));
+        if (!connected || self.setup_connection) && !matches!(self.setup_flow, Flow::Choose | Flow::Tailscale) {
+            page = page.child(button("Connect through Tailscale").id("setup-tailscale").small().disabled(self.local_setup_busy()).on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_flow = Flow::Tailscale; cx.notify(); })));
+        }
         if connected && !self.setup_connection {
             page=page.child(badge("Connected").tone(Tone::Good)).child(text("Your inbox is connected to this server.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button("Open inbox").id("open-inbox").primary().on_click(cx.listener(|_,_,_|ui::open_view("main"))))
@@ -61,7 +64,7 @@ impl Inbox {
                 .child(button("Manage local server").id("setup-local").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_connection=true;t.setup_flow=Flow::LocalRuntime;cx.notify();})))
                 .children([("Passkeys","passkeys"),("API keys","api-keys"),("Voice and dictation","voice"),("Notifications","notifications"),("Storage","storage")].into_iter().map(|(label,slug)|button(label).id(format!("web-settings-{slug}")).small().on_click(cx.listener(move|t:&mut Inbox,_,cx|{t.open_web(format!("{}/settings/{slug}",t.server));cx.notify();})))));
         } else {
-            let (step,title)=match self.setup_flow {Flow::Choose=>("Choose a connection","Set up Agention"),Flow::LocalSecurity=>("Step 1 of 4","Secure this local server"),Flow::LocalRuntime=>("Step 2 of 4","Start your included server"),Flow::LocalSignIn=>("Step 3 of 4","Sign in securely"),Flow::LocalKey=>("Step 4 of 4","Connect your inbox"),Flow::ExistingAddress=>("Step 1 of 2","Your server address"),Flow::ExistingKey=>("Step 2 of 2","Connect your inbox")};
+            let (step,title)=match self.setup_flow {Flow::Choose=>("Choose a connection","Set up Agention"),Flow::LocalSecurity=>("Step 1 of 4","Secure this local server"),Flow::LocalRuntime=>("Step 2 of 4","Start your included server"),Flow::LocalSignIn=>("Step 3 of 4","Sign in securely"),Flow::LocalKey=>("Step 4 of 4","Connect your inbox"),Flow::ExistingAddress|Flow::Tailscale=>("Step 1 of 2","Your server address"),Flow::ExistingKey=>("Step 2 of 2","Connect your inbox")};
             if let Some(current)=match self.setup_flow {Flow::LocalSecurity=>Some(0),Flow::LocalRuntime=>Some(1),Flow::LocalSignIn=>Some(2),Flow::LocalKey=>Some(3),_=>None} {
                 page=page.child(h_flex().id("local-setup-progress").flex_wrap().gap_2().children(["Secure access","Start server","Sign in","API key"].into_iter().enumerate().map(|(i,label)|text(format!("{} · {label}",i+1)).text_sm().text_color(if i==current{Token::Text}else{Token::Text3}))));
             }
@@ -71,16 +74,18 @@ impl Inbox {
                 Flow::Choose=>{
                     page=page.child(text("The server is included. Set it up on this computer without Tailscale, or connect to an existing server. For a .ts.net server, open Tailscale first.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                         .child(button("Set up on this computer").id("setup-local").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_flow=Flow::LocalSecurity;cx.notify();})))
+                        .child(button("Connect through Tailscale").id("setup-tailscale").on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_flow=Flow::Tailscale;cx.notify();})))
                         .child(button("Use an existing server").id("setup-existing").on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_flow=Flow::ExistingAddress;cx.notify();})));
                 }
                 Flow::LocalSecurity=>{page=page.child(self.render_local_https(cx));}
-                Flow::ExistingAddress=>{
+                Flow::ExistingAddress|Flow::Tailscale=>{
+                    if self.setup_flow == Flow::Tailscale { page = page.child(self.render_tailscale_setup(cx)); }
                     page=page.child(form_row("Server address").child(setting_field("server").id("server-field").placeholder("https://inbox.example.com")))
                         .child(text("Enter the HTTPS address of your Agention server.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                         .child(self.connection_onboarding_hint());
                     page=page.child(button("Continue").id("setup-address-next").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{
                         t.server=settings::text("server").unwrap_or_default();
-                        match server::origin(&t.server){Ok(_)=>{t.setup_notice=None;t.setup_flow=Flow::ExistingKey;},Err(why)=>t.setup_notice=Some(why.into())};cx.notify();})));
+                        match server::origin(&t.server){Ok(_) if t.setup_flow == Flow::Tailscale && !url::Url::parse(&t.server).ok().and_then(|u| u.host_str().map(str::to_owned)).is_some_and(|h| h.ends_with(".ts.net")) => { t.setup_notice = Some("Enter your Tailscale server's HTTPS .ts.net address, or choose local setup for this computer.".into()); },Ok(_)=>{t.setup_notice=None;t.setup_flow=Flow::ExistingKey;},Err(why)=>t.setup_notice=Some(why.into())};cx.notify();})));
                 }
                 Flow::LocalRuntime=>{
                     page=page.child(self.render_local_server(cx));
@@ -99,7 +104,7 @@ impl Inbox {
                     if matches!(self.server_state,ServerState::Unsupported){page=page.child(banner(Tone::Warn,"API version mismatch. Use Agention 0.9.0 or later with general API 10."));}
                 }
             }
-            if self.setup_flow!=Flow::Choose {page=page.child(button("Back").id("setup-back").small().disabled(self.local_https_busy()).on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_notice=None;t.setup_flow=match t.setup_flow{Flow::LocalRuntime=>Flow::LocalSecurity,Flow::LocalSignIn=>Flow::LocalRuntime,Flow::LocalKey=>Flow::LocalSignIn,Flow::ExistingKey=>Flow::ExistingAddress,_=>Flow::Choose};cx.notify();})));}
+            if self.setup_flow!=Flow::Choose {page=page.child(button("Back").id("setup-back").small().disabled(self.local_setup_busy()).on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_notice=None;t.setup_flow=match t.setup_flow{Flow::LocalRuntime=>Flow::LocalSecurity,Flow::LocalSignIn=>Flow::LocalRuntime,Flow::LocalKey=>Flow::LocalSignIn,Flow::ExistingKey=>Flow::ExistingAddress,_=>Flow::Choose};cx.notify();})));}
         }
         if connected && self.setup_connection {page=page.child(button("Keep current connection").id("cancel-connection-change").small().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_connection=false;cx.notify();})));}
         page=page.child(self.render_connection_help(cx));
