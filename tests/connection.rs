@@ -4,6 +4,40 @@ use pitwall_extension_test::{Harness, NetError, NetResponse, UiRequest};
 use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
 
 #[test]
+fn startup_transport_failure_retries_until_the_saved_server_is_ready() {
+    let available = Arc::new(AtomicBool::new(false));
+    let state = available.clone();
+    let fake = Arc::new(Operator::default());
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://localhost:8443").secret("apiKey", "test-operator-key").grant("net")
+        .serve(move |req, reply| if state.load(Ordering::SeqCst) { fake.handle(req, reply) } else { reply(Err(NetError::Failed("connection refused".into()))) }).setup();
+    assert!(tile.text_snapshot().contains("API key has not been checked"));
+    available.store(true, Ordering::SeqCst);
+    tile.advance(Duration::from_secs(2));
+    tile.wait_for_text("Your inbox is connected to this server.", Duration::from_secs(3));
+    assert!(tile.find_key("connection-retry").is_none());
+    assert!(!tile.text_snapshot().contains("test-operator-key"));
+    assert!(tile.programs_run().is_empty(), "connection retries never start a process themselves");
+}
+
+#[test]
+fn unavailable_or_malformed_saved_keys_do_not_blame_the_server_address() {
+    for (reason, expected) in [
+        ("secret “apiKey” is not set", "could not read the saved API key"),
+        ("secret “apiKey” is not a valid header value", "without line breaks"),
+    ] {
+        let tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+            .setting("server", "https://localhost:8443").secret("apiKey", "test-operator-key").grant("net")
+            .respond_error("https://localhost:8443/api/attention", NetError::Invalid(reason.into())).setup();
+        assert!(tile.text_snapshot().contains(expected), "{}", tile.text_snapshot());
+        assert!(!tile.text_snapshot().contains("server address could not be used"));
+        assert!(!tile.text_snapshot().contains("test-operator-key"));
+        assert!(tile.find_key("connection-manage-local").is_none());
+        assert!(tile.programs_run().is_empty());
+    }
+}
+
+#[test]
 fn tailscale_transport_failure_has_a_hint_and_retry_without_replacing_the_key() {
     let available = Arc::new(AtomicBool::new(false));
     let state = available.clone();
