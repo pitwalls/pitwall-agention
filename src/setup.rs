@@ -150,13 +150,26 @@ impl Inbox {
                     }
                 }
                 Ok(response) => { t.server_state = ServerState::Available; t.response(Ok(response), cx); }
-                Err(error) => t.connection_failed(&error),
+                Err(error) => { t.connection_failed(&error); t.retry_discovery(cx); }
             }
             cx.notify();
         });
         if let Err(error) = result {
             self.connection_failed(&error);
+            self.retry_discovery(cx);
         }
+    }
+    // The included process can become ready after the first request fails.
+    // Retry discovery itself so version negotiation and attention loading
+    // still happen; authentication failures remain terminal.
+    fn retry_discovery(&mut self, cx: &mut Cx<Self>) {
+        if self.retry.is_some() || self.signed_out { return; }
+        let seconds = self.backoff.max(1);
+        self.backoff = (self.backoff * 2).clamp(1, 60);
+        self.retry = cx.after(Duration::from_secs(seconds), |t, cx| {
+            t.retry = None;
+            t.discover(cx);
+        });
     }
     fn discovery_failed(&mut self, reason: &str) {
         self.server_state = ServerState::Failed(reason.into());

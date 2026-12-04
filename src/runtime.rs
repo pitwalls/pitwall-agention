@@ -49,7 +49,7 @@ impl Inbox {
                     self.local_runtime_failed("The runtime was prepared at an unexpected location. Nothing was started.", cx);
                 } else { self.runtime_prepared(cx); }
             }
-            Err(reason) => self.local_runtime_failed(&format!("Could not download or verify the private server runtime. {}", reason.chars().take(240).collect::<String>()), cx),
+            Err(reason) => self.local_runtime_failed(&format!("Could not prepare the private server runtime. {}", reason.chars().take(240).collect::<String>()), cx),
         }
         cx.notify(); true
     }

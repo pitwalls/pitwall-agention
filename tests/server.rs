@@ -34,7 +34,7 @@ fn runs(t:&Session,word:&str)->usize{t.programs_run().iter().filter(|p|p.args.it
 }
 #[test]fn runtime_failure_and_denied_commands_never_start_server(){
  let mut missing=unprepared_harness().setup();local(&mut missing);missing.advance(Duration::from_secs(12));
- assert!(missing.text_snapshot().contains("Could not download or verify"));assert_eq!(runs(&missing,"serve"),0);
+ assert!(missing.text_snapshot().contains("Could not prepare the private server runtime"));assert_eq!(runs(&missing,"serve"),0);
  let mut denied=harness().setup();denied.approve_programs(Approval::Deny);local(&mut denied);denied.advance(Duration::from_secs(12));
  assert_eq!(runs(&denied,"serve"),0);assert!(denied.text_snapshot().contains("not allowed"));
 }
@@ -179,4 +179,28 @@ fn choosing_a_tailnet_server_stops_local_hosting_without_resetting_the_address()
     assert_eq!(runs(&tile, "serve"), before);
     assert_eq!(tile.saved_setting("server").unwrap().trim_end_matches('/'), "https://inbox.tail123.ts.net");
     assert_eq!(tile.stored_json::<bool>("local-server-enabled"), None);
+}
+
+#[test]
+fn preparation_has_a_progress_indicator_and_finishes_with_its_tile_hidden() {
+    let mut tile=harness().setup();
+    local(&mut tile);
+    assert!(tile.find_key("local-preparation-bar").is_some());
+    assert!(tile.text_snapshot().contains("Preparing included server files"));
+    assert!(tile.text_snapshot().contains("continues when you switch tiles"));
+    tile.hide();
+    tile.advance(Duration::from_secs(60));
+    assert_eq!(runs(&tile,"serve"),1,"background preparation must reach server startup");
+    tile.show();
+    assert!(tile.text_snapshot().contains("Continue to sign-in"));
+    assert!(tile.find_key("local-preparation-bar").is_none());
+}
+
+#[test]
+fn a_preparation_failure_is_reported_once_in_setup() {
+    let mut tile=unprepared_harness().setup();
+    local(&mut tile);
+    let text=tile.text_snapshot();
+    assert_eq!(text.matches("Could not prepare the private server runtime").count(),1);
+    assert!(tile.find_key("local-preparation-bar").is_none());
 }

@@ -332,10 +332,18 @@ impl Inbox {
                 else { t.setup_notice = Some("Could not save the automatic start preference. Try again.".into()); }
                 cx.notify();
             })))
-            .children(busy.then(|| banner(Tone::Info,"Preparing the included server. Review any pending command approval in Pitwall; this step continues after approval.")))
+            .children(busy.then(|| {
+                let stage = if self.runtime.task.is_some() { "Downloading and verifying the private runtime…" }
+                    else if self.local_server.preparation.is_some() { "Preparing included server files…" }
+                    else { "Waiting for the native command to finish…" };
+                v_flex().id("local-preparation-progress").w_full().min_w(px(0.)).gap_2()
+                    .child(text(stage).id("local-preparation-stage").text_sm().min_w(px(0.)).w_full())
+                    .child(progress(None).id("local-preparation-bar").label(stage))
+                    .child(text("Preparation continues when you switch tiles. Keep Agention enabled and Pitwall open.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
+            }))
             .child(badge(self.local_server.label()).tone(if self.local_server.needs_attention() { Tone::Warn } else { Tone::Info }))
             .children((!grant).then(|| banner(Tone::Warn,"Allow Programs in Permissions to start the included server. Pitwall asks before each exact command.")))
-            .children(self.local_server.notice.clone().map(|s| banner(Tone::Warn,s)));
+            .children(self.local_server.notice.clone().filter(|notice| self.action_feedback.as_ref().is_none_or(|(_, message)| message != notice)).map(|s| banner(Tone::Warn,s)));
         if !cx.is_granted("net"){
             return panel.child(text("Allow network access so Pitwall can check this server and connect your inbox.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button("Allow inbox connection").id("allow-local-net").primary().on_click(cx.listener(|t:&mut Inbox,_,cx|{t.setup_notice=settings::open_permission("net").err().map(|_|"Allow network access in Manage → Permissions, then retry.".into());cx.notify();}))).into_any();
