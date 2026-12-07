@@ -2,7 +2,7 @@
   "v": 2,
   "id": "agention",
   "name": "Agention",
-  "version": "4.2.3",
+  "version": "4.2.4",
   "pitwall": ">=0.9.3",
   "icon": "inbox",
   "description": "Questions and replies from your agents",
