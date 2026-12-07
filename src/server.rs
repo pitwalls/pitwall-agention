@@ -225,10 +225,18 @@ impl Inbox {
             };
             let operator = result.ok().filter(|r| r.ok()).and_then(|r| r.json::<Session>().ok()).map(|s| s.operator_exists);
             if let Some(exists) = operator {
-                if t.local_server.operator.is_none() { t.feedback("Included server is running.", Tone::Good); }
+                let newly_ready = t.local_server.operator.is_none();
+                if newly_ready { t.feedback("Included server is running.", Tone::Good); }
                 t.local_server.operator = Some(exists);
                 t.local_server.notice = None;
                 t.local_server.phase = if t.local_server.pid.is_some() { Phase::Running } else { Phase::Elsewhere };
+                // A first inbox request may have beaten server startup. The
+                // successful local probe is a better retry signal than a timer
+                // (which may be paused while the inbox tile is hidden).
+                if newly_ready && !t.signed_out && t.connection_issue == Some(connection::Issue::Network)
+                    && origin(&t.server).ok().as_deref() == Some(public.as_str()) && settings::secret_set("apiKey") {
+                    t.restart(cx);
+                }
             } else {
                 t.local_server.probes += 1;
                 t.local_server.phase = Phase::Unreachable;
