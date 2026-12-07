@@ -62,6 +62,9 @@ struct Inbox {
     backoff: u64,
     error: Option<String>,
     connection_issue: Option<connection::Issue>,
+    checking_connection: bool,
+    connection_verified: u8,
+    connection_toast_error: Option<String>,
     signed_out: bool,
 }
 fn sending(t: &mut Inbox) -> &mut TakeBack<Pending> { &mut t.sending }
@@ -106,6 +109,7 @@ impl Inbox {
         net::Request::get(format!("{}{path}", self.server)).bearer("apiKey").header("Accept", "application/json").header("Agention-API", "10")
     }
     fn restart(&mut self, cx: &mut Cx<Self>) {
+        self.checking_connection = false; self.connection_verified = 0;
         self.generation += 1;
         self.connection_issue = None;
         self.cancel_bulk(cx);
@@ -138,15 +142,19 @@ impl Inbox {
     fn load_sessions(&mut self, cursor: Option<String>, cx: &mut Cx<Self>) {
         let generation = self.generation;
         let path = format!("/api/sessions{}", cursor.map(|c| format!("?cursor={}", encode(&c))).unwrap_or_default());
-        let _ = cx.fetch(self.request(&path), move |t, r, cx| {
+        let result = cx.fetch(self.request(&path), move |t, r, cx| {
             if generation != t.generation { return; }
             let Some(response) = t.response(r, cx) else { cx.notify(); return; };
             if let Ok(page) = response.json::<Sessions>() {
                 for a in page.agents { for s in a.sessions { t.sessions.insert((a.agent.clone(), s.session.clone()), s); } }
-                if let Some(next) = page.next { t.load_sessions(Some(next), cx); }
+                if let Some(next) = page.next { t.load_sessions(Some(next), cx); } else { t.verified_connection_part(2); }
+                cx.notify();
+            } else {
+                t.problem("The server returned an unreadable agent session list. Check the server version, then retry.", false);
                 cx.notify();
             }
         });
+        if let Err(error) = result { self.connection_failed(&error); self.schedule(cx, None); }
     }
     fn refresh(&mut self, cx: &mut Cx<Self>) {
         if self.signed_out { return; }
@@ -173,6 +181,7 @@ impl Inbox {
                     if first {if let (Some(total),Some(as_of))=(page.total,page.as_of.clone()){t.bulk.snapshot=Some(bulk::Snapshot{total,as_of,filters:filters.clone()});t.bulk.needs_refresh=false;}}
                     all.extend(page.threads);
                     if let Some(next) = page.next { t.list_page(Some(next), all, cx); return; }
+                    t.verified_connection_part(4);
                     t.threads = all;
                     t.details.retain(|k, _| t.threads.iter().any(|th| &th.key == k));
                     if t.selected.as_ref().is_none_or(|k| !t.threads.iter().any(|th| &th.key == k)) { t.selected = t.threads.first().map(|th| th.key.clone()); }
@@ -258,7 +267,9 @@ impl Inbox {
                 if let Some(timer) = self.retry.take() { cx.cancel(timer); }
                 self.problem("This server and extension need matching API versions. Use Agention 0.9.0 with general API 10, and update the agent plugins too.", true); None
             }
-            Ok(r) if r.ok() => { self.server_state = ServerState::Available; self.error = None; self.connection_issue = None; status::set(status::State::Ready, "Connected"); Some(r) }
+            Ok(r) if r.ok() => {
+                self.connection_toast_error = None;
+                self.server_state = ServerState::Available; self.error = None; self.connection_issue = None; status::set(status::State::Ready, "Connected"); Some(r) }
             Ok(r) if r.status == 401 || r.status == 404 => {
                 self.cancel_queued(cx);
                 self.cancel_bulk(cx);
@@ -271,6 +282,11 @@ impl Inbox {
         }
     }
     fn problem(&mut self, message: &str, signed_out: bool) {
+        self.checking_connection = false;
+        if !matches!(message, "Add an API key to connect." | "Set your server address in Setup.") && self.connection_toast_error.as_deref() != Some(message) {
+            ui::toast(message, Tone::Bad);
+            self.connection_toast_error = Some(message.into());
+        }
         if signed_out { self.connection_issue = None; }
         self.error = Some(message.into()); self.signed_out = signed_out;
         status::set(if signed_out { status::State::SignedOut } else { status::State::Error }, message);

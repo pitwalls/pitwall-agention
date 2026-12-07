@@ -193,3 +193,44 @@ fn tailscale_address_continue_keeps_page_urls_canonical_with_a_trailing_slash() 
     tile.click_key("open-server-external");
     assert!(tile.ui_requests().iter().any(|r| matches!(r, UiRequest::OpenBrowser { url } if url.as_str() == "https://inbox.tail123.ts.net/settings/api-keys")));
 }
+
+#[test]
+fn connection_errors_toast_once_during_background_retries_and_manual_success_is_visible() {
+    let available = Arc::new(AtomicBool::new(false));
+    let state = available.clone();
+    let fake = Arc::new(Operator::default());
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://operator.example").secret("apiKey", "test-operator-key").grant("net")
+        .serve(move |req, reply| if state.load(Ordering::SeqCst) { fake.handle(req, reply) } else { reply(Err(NetError::Failed("private transport diagnostic".into()))) }).setup();
+    let count = |t: &pitwall_extension_test::Session| t.toasts().iter().filter(|(text, _)| text.contains("Could not reach the server")).count();
+    assert_eq!(count(&tile), 1);
+    tile.advance(Duration::from_secs(15));
+    assert_eq!(count(&tile), 1, "background retries must not flood error toasts");
+    available.store(true, Ordering::SeqCst);
+    tile.click_key("connection-retry");
+    tile.wait_for_text("Your inbox is connected to this server.", Duration::from_secs(3));
+    assert!(tile.toasts().iter().any(|(text, _)| text.contains("Inbox connected")));
+    assert!(!tile.text_snapshot().contains("Could not reach the server"));
+    assert!(!format!("{:?}", tile.toasts()).contains("test-operator-key"));
+    assert!(!format!("{:?}", tile.toasts()).contains("private transport diagnostic"));
+}
+
+#[test]
+fn a_connection_success_toast_waits_until_the_inbox_can_actually_be_read() {
+    let operator = Arc::new(Operator::default());
+    operator.state.lock().unwrap().hold_threads = true;
+    let fake = operator.clone();
+    let available = Arc::new(AtomicBool::new(false));
+    let state = available.clone();
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://operator.example").secret("apiKey", "test-operator-key").grant("net")
+        .serve(move |req, reply| if state.load(Ordering::SeqCst) { fake.handle(req, reply) } else { reply(Err(NetError::TimedOut)) }).setup();
+    available.store(true, Ordering::SeqCst);
+    tile.click_key("connection-retry");
+    assert!(tile.find_key("connection-progress").is_some());
+    assert!(!tile.toasts().iter().any(|(text, _)| text.contains("Inbox connected")));
+    operator.release_threads();
+    tile.settle();
+    assert_eq!(tile.toasts().iter().filter(|(text, _)| text.contains("Inbox connected")).count(), 1);
+    assert!(!format!("{:?}", tile.toasts()).contains("test-operator-key"));
+}

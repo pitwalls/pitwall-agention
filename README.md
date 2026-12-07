@@ -115,15 +115,25 @@ profiles have separate configuration folders and need their own plugin setup.
 The environment permission supplies connection and identity variables to new
 agents; it does not install plugins into every profile.
 
-Setup checks Claude Code and Codex through their documented `plugin list --json`
-commands. Install pins Agention's marketplace to **v0.9.1**, then installs
+Setup checks Claude Code with `plugin list --json` and Codex with
+`plugin list --marketplace agention --json`, avoiding unrelated marketplace lookups.
+Checks time out after 20 seconds of execution; install steps allow 120 seconds. Install pins Agention's marketplace to **v0.9.1**, then installs
 `agention@agention`. If the plugin is already detected, Install replaces that
 marketplace first. **Replace marketplace and install** also handles a marketplace
 left at another release without an installed plugin; it removes the marketplace's
 installed plugins before adding the pinned source. Remove uninstalls the plugin
 through its CLI. Every exact line needs Pitwall's Programs approval, and a denied
 or failed line stops the sequence. No shell or provider configuration-file editing
-is involved.
+is involved. Each step shows progress while it waits for approval or runs.
+A failure shows an error toast and a persistent explanation with a retry action
+for that step. After installing, Setup checks the actual version and enabled
+state before showing **Plugin ready**. Restart and resume existing agents to
+load it, then approve their connection requests in the inbox. Plugin readiness
+alone does not verify a live agent connection.
+
+Inbox connection checks show progress and only toast success after the attention,
+threads and sessions APIs are readable. Repeated background errors keep their
+inline explanation without repeating the same toast on every retry.
 
 The plugin commands follow [Agention 0.9.1's operator guide](https://github.com/WayfarerLabs/agention/blob/v0.9.1/docs/operator-guide.md),
 with plugin-list schemas from [Claude Code's command reference](https://code.claude.com/docs/en/plugins/cli-reference)

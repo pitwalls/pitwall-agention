@@ -118,6 +118,8 @@
           "args": [
             "plugin",
             "list",
+            "--marketplace",
+            "agention",
             "--json"
           ]
         },
