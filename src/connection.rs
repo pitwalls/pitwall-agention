@@ -15,6 +15,19 @@ fn local(server: &str) -> bool {
 }
 
 impl Inbox {
+    pub(super) fn begin_connection(&mut self, cx: &mut Cx<Self>) {
+        self.connection_toast_error = None;
+        self.action_feedback = None;
+        self.restart(cx);
+        self.checking_connection = true;
+    }
+    pub(super) fn verified_connection_part(&mut self, part: u8) {
+        self.connection_verified |= part;
+        if self.checking_connection && self.connection_verified == 7 {
+            self.checking_connection = false;
+            ui::toast("Inbox connected. Your API key can read threads and agent sessions.", Tone::Good);
+        }
+    }
     pub(super) fn render_tailscale_setup(&self, cx: &mut Cx<Self>) -> AnyElement {
         v_flex().w_full().min_w(px(0.)).gap_2()
             .child(text("Connect Tailscale on this computer, then enter your Agention server's HTTPS .ts.net address below. The server must already be available on that tailnet.").text_sm().min_w(px(0.)).w_full())
@@ -81,9 +94,8 @@ impl Inbox {
                 cx.notify();
             })));
         }
-        help.child(button("Retry connection").id("connection-retry").small().on_click(cx.listener(|t: &mut Inbox, _, cx| {
-            ui::toast("Checking the server connection…", Tone::Info);
-            t.restart(cx);
+        help.child(button(if self.checking_connection { "Checking connection…" } else { "Retry connection" }).id("connection-retry").small().disabled(self.checking_connection).on_click(cx.listener(|t: &mut Inbox, _, cx| {
+            t.begin_connection(cx);
             cx.notify();
         }))).into_any()
     }

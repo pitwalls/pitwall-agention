@@ -31,7 +31,7 @@ impl Inbox {
     }
     fn setup_key(&self, cx: &mut Cx<Self>) -> AnyElement {
         let saved = settings::secret_set("apiKey");
-        let checking = matches!(self.server_state, ServerState::Checking) || self.refreshing;
+        let checking = self.checking_connection || matches!(self.server_state, ServerState::Checking) || self.refreshing;
         v_flex().w_full().min_w(px(0.)).gap_3()
             .child(text(if saved { "API key saved. Connect to verify it with this server." } else { "Create a key on this server, then paste it here." }).id("api-key-status").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
             .child({
@@ -44,12 +44,18 @@ impl Inbox {
             .child({
                 let connect = button(if checking { "Checking connection…" } else if cx.is_granted("net") { "Connect inbox" } else { "Allow inbox connection" }).id("check-connection").w_full().disabled(checking || !saved)
                 .on_click(cx.listener(|t: &mut Inbox, _, cx| {
-                    if !cx.is_granted("net") { t.setup_notice = settings::open_permission("net").err().map(|_| "Allow network access in Manage → Permissions, then retry.".into()); }
-                    else { t.restart(cx); }
+                    if !cx.is_granted("net") {
+                        if settings::open_permission("net").is_err() { t.feedback("Allow network access in Manage → Permissions, then retry.", Tone::Bad); }
+                        else { t.feedback("Review network access in Pitwall, then connect your inbox.", Tone::Info); }
+                    }
+                    else { t.begin_connection(cx); }
                     cx.notify();
                 }));
                 if saved { connect.primary() } else { connect }
             })
+            .children(checking.then(|| v_flex().id("connection-progress").w_full().min_w(px(0.)).gap_1()
+                .child(progress(None))
+                .child(text("Checking server compatibility and your saved API key…").text_sm().text_color(Token::Text2).w_full().min_w(px(0.)))))
             .child(self.section("key-help", "Key options", false, cx)
                 .child(text("Key scopes: threads:read, threads:write and sessions:read.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button("Open in browser").id("open-server-external").small().w_full().on_click(cx.listener(|t: &mut Inbox, _, cx| {
@@ -192,7 +198,7 @@ impl Inbox {
                 Ok(response) if response.ok() => {
                     t.server_state = ServerState::Available;
                     match response.json::<Attention>() {
-                        Ok(attention) => { t.attention = attention; if t.response(Ok(response), cx).is_some() { t.refresh(cx); } }
+                        Ok(attention) => { t.verified_connection_part(1); t.attention = attention; if t.response(Ok(response), cx).is_some() { t.refresh(cx); } }
                         Err(_) => t.discovery_failed("This address did not return Agention's attention API. Check the server address and reverse proxy."),
                     }
                 }
