@@ -108,7 +108,12 @@
                     "impact": "blocking",
                     "open": true
                   }
-                ]
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
               }
             ]
           },
@@ -719,7 +724,12 @@
                     "impact": "blocking",
                     "open": true
                   }
-                ]
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
               }
             ]
           },
@@ -750,7 +760,7 @@
           ]
         },
         {
-          "click": "4/advanced-tools",
+          "click": "inbox-tools/tools-toggle/advanced-tools",
           "see": [
             "Search messages and filter on the server"
           ],
@@ -858,7 +868,12 @@
                     "impact": "blocking",
                     "open": true
                   }
-                ]
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
               }
             ]
           },
@@ -889,7 +904,7 @@
           ]
         },
         {
-          "click": "0/new-thread",
+          "click": "inbox-toolbar/new-thread",
           "see": [
             "New thread"
           ],
@@ -997,7 +1012,12 @@
                     "impact": "blocking",
                     "open": true
                   }
-                ]
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
               }
             ]
           },
@@ -1140,6 +1160,146 @@
             "Secure this local server"
           ],
           "shot": "runtime-local-900"
+        }
+      ]
+    },
+    {
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/attention",
+          "body": {
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions",
+          "body": {
+            "agents": [
+              {
+                "agent": "builder",
+                "sessions": [
+                  {
+                    "session": "agent-one",
+                    "status": {
+                      "state": "working",
+                      "title": "Prepare release"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/threads",
+          "body": {
+            "threads": [
+              {
+                "agent": "builder",
+                "session": "agent-one",
+                "title": "Release approval",
+                "last_seq": 3,
+                "unread": 1,
+                "open_asks": {
+                  "count": 1
+                },
+                "id": 7
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/t/7",
+          "body": {
+            "thread": {
+              "agent": "builder",
+              "session": "agent-one",
+              "title": "Release approval",
+              "last_seq": 3,
+              "unread": 1,
+              "open_asks": {
+                "count": 1
+              },
+              "id": 7
+            },
+            "messages": [
+              {
+                "seq": 3,
+                "live": true,
+                "text": "The release is ready to review.",
+                "asks": [
+                  {
+                    "number": 2,
+                    "question": "Publish this release?",
+                    "suggestions": [
+                      {
+                        "label": "Publish",
+                        "description": "Make the release available"
+                      },
+                      {
+                        "label": "Wait",
+                        "description": "Keep it in review"
+                      }
+                    ],
+                    "multiple": false,
+                    "impact": "blocking",
+                    "open": true
+                  }
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/wait",
+          "hold": true,
+          "headers": {
+            "Agention-API": "10"
+          }
+        }
+      ],
+      "name": "inbox-320",
+      "setup": false,
+      "tile": "main",
+      "size": [
+        320,
+        720
+      ],
+      "steps": [
+        {
+          "see": [
+            "builder / agent-one",
+            "Release approval",
+            "Publish this release?"
+          ],
+          "shot": "inbox-320"
         }
       ]
     }

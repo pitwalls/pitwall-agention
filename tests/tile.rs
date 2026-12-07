@@ -27,6 +27,34 @@ fn lists_threads_groups_sessions_and_exposes_questions() {
     assert_eq!(fake.state.lock().unwrap().waits.len(),1);
 }
 #[test]
+fn narrow_thread_navigation_preserves_drafts_and_can_answer_then_resize() {
+    let (fake, mut tile) = start();
+    tile.wait_for_text("Publish this release?", Duration::from_secs(3));
+    tile.resize("main", 320., 640.);
+    assert!(matches!(tile.find_key("inbox-thread-list").unwrap_or_else(|| panic!("{}", tile.text_snapshot())).node.element, pitwall_extension_test::Element::Disclosure(d) if !d.open));
+    tile.type_into("answer-2", "After review");
+    tile.toggle("inbox-thread-list").click_key("builder:agent-one:7");
+    assert!(matches!(tile.find_key("inbox-thread-list").unwrap_or_else(|| panic!("{}", tile.text_snapshot())).node.element, pitwall_extension_test::Element::Disclosure(d) if !d.open));
+    assert!(tile.text_snapshot().contains("After review"));
+    tile.click_key("send-answer").advance(Duration::from_secs(6));
+    assert_eq!(fake.state.lock().unwrap().writes[0]["answers"][0]["text"], "After review");
+    tile.resize("main", 1000., 720.);
+    assert!(tile.find_key("inbox-panes").is_some());
+    assert!(tile.find_key("inbox-thread-list").is_none());
+}
+
+#[test]
+fn a_narrow_search_exposes_results_and_can_clear_an_empty_filter() {
+    let (_, mut tile) = start();
+    tile.wait_for_text("Publish this release?", Duration::from_secs(3));
+    tile.resize("main", 320., 640.).type_into("search", "no matching thread");
+    assert!(matches!(tile.find_key("inbox-thread-list").unwrap_or_else(|| panic!("{}", tile.text_snapshot())).node.element, pitwall_extension_test::Element::Disclosure(d) if d.open));
+    assert!(tile.text_snapshot().contains("No matching threads"));
+    tile.click_key("thread-list-empty");
+    assert!(tile.find_key("builder:agent-one:7").is_some());
+    assert!(!tile.text_snapshot().contains("No matching threads"));
+}
+#[test]
 fn answers_a_suggestion_after_the_take_back_window() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
@@ -74,7 +102,8 @@ fn mark_read_and_archive_only_through_loaded_messages() {
     if tile.find_key("back-to-inbox").is_some(){tile.click_key("back-to-inbox");}
     tile.click_key("decline").advance(Duration::from_secs(6));
     tile.click_key("archive");
-    tile.wait_for_text("Your inbox is clear",Duration::from_secs(3));
+    tile.wait_for_text("Archived",Duration::from_secs(3));
+    assert!(tile.text_snapshot().contains("Your inbox is clear"));
     assert!(fake.state.lock().unwrap().archived);
     assert!(tile.asks().is_empty());
 }
