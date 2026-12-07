@@ -131,12 +131,12 @@ impl Inbox {
         if active.is_some() && self.local_https_ready() {
             return v_flex().w_full().min_w(px(0.)).gap_3()
                 .child(badge("Secure local access ready").tone(Tone::Good))
-                .child(text("The included server already has secure local access. Continue to check its status and sign in.").text_sm())
-                .child(button("Continue to server").id("local-security-next").primary().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_notice = None; t.setup_flow = setup::Flow::LocalRuntime; cx.notify(); })))
+                .child(text("Secure access is ready. Continue to check your server and sign in.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
+                .child(button("Continue to server").id("local-security-next").primary().w_full().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_notice = None; t.setup_flow = setup::Flow::LocalRuntime; cx.notify(); })))
                 .into_any();
         }
-        let mut panel=v_flex().w_full().min_w(px(0.)).gap_3()
-            .child(text("Pitwall creates a private localhost certificate and asks before trusting it on this computer. Your existing connections and keys are kept.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full());
+        let mut panel=v_flex().id("local-security").w_full().min_w(px(0.)).gap_3()
+            .child(text("Pitwall will ask to trust a certificate for localhost. Your system may ask for a password to trust this certificate.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full());
         if let Some(info) = &self.local_https.info {
             let label = phase_label(info.phase);
             panel = panel.child(badge(label).tone(
@@ -153,12 +153,15 @@ impl Inbox {
                 panel = panel.child(banner(Tone::Warn, why.clone()));
             }
         }
+        if busy {
+            panel = panel.child(progress(None).id("local-security-progress").label("Preparing secure local access"));
+        }
         if let Some(status) = active {
             let elsewhere = status.state == programs::State::Running && status.pid.is_none();
             return panel.child(banner(Tone::Warn, "The server is running. It must stop before its HTTPS identity can be prepared. Your data, passkeys and API keys are kept."))
-                .child(button(if self.local_https.waiting_stop { "Stopping server…" } else { "Stop server and prepare" }).id("stop-and-prepare-https").primary().disabled(busy || self.local_https.waiting_stop || elsewhere)
+                .child(button(if self.local_https.waiting_stop { "Stopping server…" } else { "Stop server and prepare" }).id("stop-and-prepare-https").primary().w_full().disabled(busy || self.local_https.waiting_stop || elsewhere)
                     .on_click(cx.listener(|t: &mut Inbox, _, cx| { t.local_https.waiting_stop = true; t.stop_local(cx); ui::toast("Stopping the included server before preparing secure access.", Tone::Info); })))
-                .child(button("Use an existing server").id("local-use-existing").on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_flow = setup::Flow::ExistingAddress; cx.notify(); })))
+                .child(button("Use an existing server").id("local-use-existing").small().w_full().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_flow = setup::Flow::ExistingAddress; cx.notify(); })))
                 .children(elsewhere.then(|| banner(Tone::Warn, "Another process owns this address. Stop it yourself or use an existing server; Pitwall will not stop that process.")))
                 .into_any();
         }
@@ -172,20 +175,17 @@ impl Inbox {
                     "Prepare secure local access"
                 })
                 .id("prepare-local-https")
-                .primary()
+                .primary().w_full()
                 .disabled(busy)
                 .on_click(cx.listener(|t: &mut Inbox, _, cx| { t.local_https.resume_server = t.local_server_auto_start(); t.prepare_local_https(cx); })),
             )
-            .child(
-                button("Use an existing server")
-                    .id("local-use-existing")
-                    .small()
-                    .disabled(busy)
-                    .on_click(cx.listener(|t: &mut Inbox, _, cx| {
-                        t.setup_flow = setup::Flow::ExistingAddress;
-                        cx.notify();
-                    })),
-            );
+            .child(self.section("local-security-details", "About secure local access", false, cx)
+                .child(text("Pitwall creates and manages the localhost certificate. Your existing connections, passkeys and API keys are kept.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full()))
+            ;
+        if self.local_https.info.as_ref().is_some_and(|info| matches!(info.phase, Phase::Denied | Phase::Failed | Phase::Unsupported)) {
+            panel = panel.child(button("Use an existing server").id("local-use-existing").small().w_full().disabled(busy)
+                .on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_flow = setup::Flow::ExistingAddress; cx.notify(); })));
+        }
         panel.into_any()
     }
 }

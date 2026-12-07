@@ -248,3 +248,15 @@ fn a_preparation_failure_is_reported_once_in_setup() {
     assert_eq!(text.matches("Could not prepare the private server runtime").count(),1);
     assert!(tile.find_key("local-preparation-bar").is_none());
 }
+
+#[test]
+fn reachable_local_https_is_distinct_from_an_authenticated_inbox() {
+    let mut tile = harness().setup();
+    start(&mut tile);
+    tile.resize("setup", 280., 480.);
+    assert!(tile.text_snapshot().contains("The HTTPS address is reachable"));
+    assert!(!tile.text_snapshot().contains("Your inbox is connected to this server."));
+    assert!(tile.find_key("setup-server-next").is_some());
+    assert!(matches!(tile.find_key("local-server-options").unwrap().node.element, pitwall_extension_test::Element::Disclosure(ref d) if !d.open));
+    assert!(tile.find_key("start-local").is_none(), "do not offer to start an already running process");
+}

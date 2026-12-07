@@ -67,7 +67,8 @@ fn local_server_failure_opens_management_without_starting_it() {
     assert!(tile.find_key("tailscale-hint").is_none());
     tile.click_key("connection-manage-local");
     assert!(tile.find_key("local-setup-progress").is_some());
-    assert!(tile.find_key("start-local").is_some());
+    assert!(tile.find_key("allow-local-programs").is_some());
+    assert!(tile.find_key("start-local").is_none());
     assert!(tile.programs_run().is_empty());
 }
 

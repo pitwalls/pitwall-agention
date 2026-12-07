@@ -138,3 +138,24 @@ fn optional_setup_panels_open_and_close_without_replacing_the_primary_flow(){
  assert!(!open(&tile));tile.toggle("setup-more");assert!(open(&tile));tile.toggle("setup-more");assert!(!open(&tile));
  assert!(tile.find_key("open-inbox").is_some());
 }
+
+#[test]
+fn a_small_setup_tile_starts_with_one_local_path_and_optional_connections_closed() {
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR")).setup();
+    tile.resize("setup", 280., 480.);
+    assert!(tile.find_key("setup-local").is_some());
+    assert!(matches!(tile.find_key("connection-options").unwrap().node.element, Element::Disclosure(ref d) if !d.open));
+    tile.toggle("connection-options");
+    assert!(matches!(tile.find_key("connection-options").unwrap().node.element, Element::Disclosure(ref d) if d.open));
+    tile.click_key("setup-existing");
+    assert!(tile.find_key("server-field").is_some());
+    assert!(tile.programs_run().is_empty());
+}
+
+#[test]
+fn entering_an_api_key_is_required_before_manual_connection() {
+    let tile = configured(Arc::new(Operator::default())).setup();
+    assert!(matches!(tile.find_key("check-connection").unwrap().node.element, Element::Button(ref b) if b.disabled));
+    assert!(tile.find_key("open-server").is_some());
+    assert!(matches!(tile.find_key("key-help").unwrap().node.element, Element::Disclosure(ref d) if !d.open));
+}
