@@ -190,13 +190,9 @@
           "see": [
             "Key scopes: threads:read, threads:write and sessions:read."
           ],
-          "shot": "setup-key-360",
+          "shot": "setup-unset",
           "status": "signed out"
         }
-      ],
-      "size": [
-        360,
-        900
       ]
     },
     {
@@ -1299,6 +1295,37 @@
           ],
           "shot": "inbox-320"
         }
+      ]
+    },
+    {
+      "name": "setup-key-360",
+      "secrets": {},
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/attention",
+          "body": {
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "see": [
+            "Key scopes: threads:read, threads:write and sessions:read."
+          ],
+          "shot": "setup-key-360",
+          "status": "signed out"
+        }
+      ],
+      "size": [
+        360,
+        900
       ]
     }
   ]

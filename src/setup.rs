@@ -88,8 +88,8 @@ impl Inbox {
             };
             let mut stage = v_flex().id("setup-content").w_full().min_w(px(0.)).gap_3();
             if matches!(self.setup_flow, Flow::ExistingAddress | Flow::ExistingKey | Flow::Tailscale) { stage = stage.child(text(step).id("setup-step").text_sm().text_color(Token::Text3)); }
-            if let Some(current) = match self.setup_flow { Flow::LocalSecurity => Some(0), Flow::LocalRuntime => Some(1), Flow::LocalSignIn => Some(2), Flow::LocalKey => Some(3), _ => None } {
-                stage = stage.child(progress(Some((current + 1) as f32 / 4.)).id("local-setup-progress").label(step));
+            if matches!(self.setup_flow, Flow::LocalSecurity | Flow::LocalRuntime | Flow::LocalSignIn | Flow::LocalKey) {
+                stage = stage.child(text(step).id("local-setup-progress").text_sm().text_color(Token::Text3));
             }
             if matches!(self.setup_flow, Flow::ExistingAddress | Flow::ExistingKey | Flow::LocalSignIn | Flow::LocalKey) && !cx.is_granted("net") {
                 stage = stage.child(banner(Tone::Warn, "Allow network access to this server in Permissions to connect."));
