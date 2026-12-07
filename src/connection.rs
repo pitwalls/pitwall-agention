@@ -31,7 +31,7 @@ impl Inbox {
         if tailscale(&self.server) {
             text("Before connecting, open Tailscale and connect to the same tailnet as your server. Keep Tailscale running while using this address.").id("tailscale-onboarding").text_sm().text_color(Token::Text2).min_w(px(0.)).into_any()
         } else if local(&self.server) {
-            text("The included localhost server does not need Tailscale. Complete secure local access, then start the included server on this computer.").id("localhost-onboarding").text_sm().text_color(Token::Text2).min_w(px(0.)).into_any()
+            text(if self.local_ready() { "Local server reachable." } else { "Connect to Agention on this computer." }).id("localhost-onboarding").text_sm().text_color(Token::Text2).min_w(px(0.)).into_any()
         } else {
             div().into_any()
         }
@@ -47,6 +47,7 @@ impl Inbox {
             net::Error::Invalid(reason) if reason.contains("secret “apiKey” is not set") => (Issue::Request, "Pitwall could not read the saved API key from your system's secure store. Unlock the system keychain, then choose Try again on Agention's extension card, or save the API key again in Setup. Your server address has not been changed."),
             net::Error::Invalid(_) => (Issue::Request, "The server address could not be used. Check its HTTPS address in Setup, then retry."),
             net::Error::TooLarge => (Issue::Request, "The connection check reached a request limit. Wait a moment, then retry."),
+            _ if local(&self.server) && self.local_ready() => (Issue::Network, "The local server is running, but the inbox request failed. Retry the connection or check the server log. Your saved API key has not been checked."),
             _ if local(&self.server) => (Issue::Network, "The local Agention server is not responding. Start it in Manage local server, then retry. Your saved API key has not been checked."),
             net::Error::TimedOut => (Issue::Network, "The server did not respond in time. Check that it is running and your network is connected. Your saved API key has not been checked."),
             _ => (Issue::Network, "Could not reach the server. Check its address and that it is running. Your saved API key has not been checked."),
@@ -72,7 +73,7 @@ impl Inbox {
         if issue == Issue::Network && tailscale(&self.server) {
             help = help.child(text("This address uses Tailscale. Open Tailscale and check that it is connected to the same tailnet as your server, then retry.").id("tailscale-hint").text_sm().text_color(Token::Text2));
         }
-        if local(&self.server) && matches!(issue, Issue::Network | Issue::Https) {
+        if local(&self.server) && (issue == Issue::Https || (issue == Issue::Network && !self.local_ready())) {
             help = help.child(button("Manage local server").id("connection-manage-local").small().on_click(cx.listener(|t: &mut Inbox, _, cx| {
                 t.setup_connection = true;
                 t.setup_flow = if t.connection_issue == Some(Issue::Https) { setup::Flow::LocalSecurity } else { setup::Flow::LocalRuntime };
