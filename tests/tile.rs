@@ -241,3 +241,32 @@ fn resolved_questions_allow_a_settling_reply() {
     assert!(s.settled);
     assert!(tile.text_snapshot().contains("Settled"));
 }
+
+#[test]
+fn answer_countdown_is_visible_at_the_controls_and_send_now_posts_exactly_once() {
+    let (fake, mut tile) = start();
+    tile.wait_for_text("Publish this release?", Duration::from_secs(3));
+    tile.resize("main", 320., 640.).click_key("pick-0").click_key("send-answer");
+    assert!(tile.text_snapshot().contains("Sending in 5 s"));
+    assert!(tile.find_key("answer-send-status").is_some());
+    assert!(fake.state.lock().unwrap().writes.is_empty());
+    tile.click_key("send-answer-now");
+    assert_eq!(fake.state.lock().unwrap().writes.len(), 1);
+    tile.advance(Duration::from_secs(8));
+    assert_eq!(fake.state.lock().unwrap().writes.len(), 1, "Send now cancels the delayed send");
+    assert!(tile.find_key("send-answer-now").is_none());
+}
+
+#[test]
+fn inline_answer_undo_keeps_the_draft_and_never_posts() {
+    let (fake, mut tile) = start();
+    tile.wait_for_text("Publish this release?", Duration::from_secs(3));
+    tile.type_into("answer-2", "After review").click_key("send-answer");
+    tile.advance(Duration::from_secs(2));
+    assert!(tile.text_snapshot().contains("Sending in 3 s"));
+    tile.click_key("undo-answer").advance(Duration::from_secs(8));
+    assert!(fake.state.lock().unwrap().writes.is_empty());
+    assert!(tile.text_snapshot().contains("After review"));
+    assert!(tile.find_key("answer-send-status").is_none());
+    assert_eq!(tile.asks().len(), 1);
+}
