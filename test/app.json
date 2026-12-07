@@ -108,7 +108,12 @@
                     "impact": "blocking",
                     "open": true
                   }
-                ]
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
               }
             ]
           },
@@ -149,17 +154,15 @@
       "steps": [
         {
           "see": [
-            "One inbox for your agents",
-            "Choose a connection",
-            "The server is included."
+            "Keep your inbox on this computer.",
+            "The Agention server is included"
           ],
           "shot": "setup-first-install"
         },
         {
-          "click": "setup-local",
+          "click": "setup-stage/setup-content/setup-local",
           "see": [
-            "Secure this local server",
-            "Pitwall creates a private localhost certificate"
+            "Pitwall will ask to trust a certificate for localhost."
           ],
           "shot": "setup-local-https"
         }
@@ -185,7 +188,6 @@
       "steps": [
         {
           "see": [
-            "Connect your inbox",
             "Key scopes: threads:read, threads:write and sessions:read."
           ],
           "shot": "setup-unset",
@@ -314,8 +316,7 @@
       "steps": [
         {
           "see": [
-            "Your inbox is connected to this server.",
-            "One inbox for your agents"
+            "Your inbox is connected to this server."
           ],
           "shot": "setup",
           "status": "connected",
@@ -377,7 +378,6 @@
       "steps": [
         {
           "see": [
-            "Connect your inbox",
             "Key scopes: threads:read, threads:write and sessions:read."
           ],
           "shot": "setup-failing",
@@ -506,8 +506,7 @@
       "steps": [
         {
           "see": [
-            "Your inbox is connected to this server.",
-            "One inbox for your agents"
+            "Your inbox is connected to this server."
           ],
           "shot": "upgrade-connected",
           "status": "connected"
@@ -719,7 +718,12 @@
                     "impact": "blocking",
                     "open": true
                   }
-                ]
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
               }
             ]
           },
@@ -750,7 +754,7 @@
           ]
         },
         {
-          "click": "4/advanced-tools",
+          "click": "inbox-tools/tools-toggle/advanced-tools",
           "see": [
             "Search messages and filter on the server"
           ],
@@ -858,7 +862,12 @@
                     "impact": "blocking",
                     "open": true
                   }
-                ]
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
               }
             ]
           },
@@ -889,7 +898,7 @@
           ]
         },
         {
-          "click": "0/new-thread",
+          "click": "inbox-toolbar/new-thread",
           "see": [
             "New thread"
           ],
@@ -997,7 +1006,12 @@
                     "impact": "blocking",
                     "open": true
                   }
-                ]
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
               }
             ]
           },
@@ -1042,13 +1056,13 @@
       "steps": [
         {
           "see": [
-            "Choose a connection",
-            "For a .ts.net server, open Tailscale first."
+            "Keep your inbox on this computer.",
+            "Tailscale is optional."
           ],
           "shot": "runtime-choose-360"
         },
         {
-          "click": "setup-tailscale",
+          "click": "setup-stage/setup-content/connection-options/setup-tailscale",
           "see": [
             "server must already be available on that tailnet"
           ],
@@ -1057,13 +1071,13 @@
         {
           "click": "setup-back",
           "see": [
-            "Choose a connection"
+            "Keep your inbox on this computer."
           ]
         },
         {
-          "click": "setup-local",
+          "click": "setup-stage/setup-content/setup-local",
           "see": [
-            "Secure this local server"
+            "Pitwall will ask to trust a certificate for localhost."
           ],
           "shot": "runtime-local-360"
         }
@@ -1079,13 +1093,13 @@
       "steps": [
         {
           "see": [
-            "Choose a connection",
-            "For a .ts.net server, open Tailscale first."
+            "Keep your inbox on this computer.",
+            "Tailscale is optional."
           ],
           "shot": "runtime-choose-640"
         },
         {
-          "click": "setup-tailscale",
+          "click": "setup-stage/setup-content/connection-options/setup-tailscale",
           "see": [
             "server must already be available on that tailnet"
           ],
@@ -1094,13 +1108,13 @@
         {
           "click": "setup-back",
           "see": [
-            "Choose a connection"
+            "Keep your inbox on this computer."
           ]
         },
         {
-          "click": "setup-local",
+          "click": "setup-stage/setup-content/setup-local",
           "see": [
-            "Secure this local server"
+            "Pitwall will ask to trust a certificate for localhost."
           ],
           "shot": "runtime-local-640"
         }
@@ -1116,13 +1130,13 @@
       "steps": [
         {
           "see": [
-            "Choose a connection",
-            "For a .ts.net server, open Tailscale first."
+            "Keep your inbox on this computer.",
+            "Tailscale is optional."
           ],
           "shot": "runtime-choose-900"
         },
         {
-          "click": "setup-tailscale",
+          "click": "setup-stage/setup-content/connection-options/setup-tailscale",
           "see": [
             "server must already be available on that tailnet"
           ],
@@ -1131,16 +1145,187 @@
         {
           "click": "setup-back",
           "see": [
-            "Choose a connection"
+            "Keep your inbox on this computer."
           ]
         },
         {
-          "click": "setup-local",
+          "click": "setup-stage/setup-content/setup-local",
           "see": [
-            "Secure this local server"
+            "Pitwall will ask to trust a certificate for localhost."
           ],
           "shot": "runtime-local-900"
         }
+      ]
+    },
+    {
+      "secrets": {
+        "apiKey": "test-operator-key"
+      },
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/attention",
+          "body": {
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions",
+          "body": {
+            "agents": [
+              {
+                "agent": "builder",
+                "sessions": [
+                  {
+                    "session": "agent-one",
+                    "status": {
+                      "state": "working",
+                      "title": "Prepare release"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/threads",
+          "body": {
+            "threads": [
+              {
+                "agent": "builder",
+                "session": "agent-one",
+                "title": "Release approval",
+                "last_seq": 3,
+                "unread": 1,
+                "open_asks": {
+                  "count": 1
+                },
+                "id": 7
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/t/7",
+          "body": {
+            "thread": {
+              "agent": "builder",
+              "session": "agent-one",
+              "title": "Release approval",
+              "last_seq": 3,
+              "unread": 1,
+              "open_asks": {
+                "count": 1
+              },
+              "id": 7
+            },
+            "messages": [
+              {
+                "seq": 3,
+                "live": true,
+                "text": "The release is ready to review.",
+                "asks": [
+                  {
+                    "number": 2,
+                    "question": "Publish this release?",
+                    "suggestions": [
+                      {
+                        "label": "Publish",
+                        "description": "Make the release available"
+                      },
+                      {
+                        "label": "Wait",
+                        "description": "Keep it in review"
+                      }
+                    ],
+                    "multiple": false,
+                    "impact": "blocking",
+                    "open": true
+                  }
+                ],
+                "author": {
+                  "kind": "session",
+                  "agent": "builder",
+                  "session": "agent-one"
+                }
+              }
+            ]
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/wait",
+          "hold": true,
+          "headers": {
+            "Agention-API": "10"
+          }
+        }
+      ],
+      "name": "inbox-320",
+      "setup": false,
+      "tile": "main",
+      "size": [
+        320,
+        720
+      ],
+      "steps": [
+        {
+          "see": [
+            "builder / agent-one",
+            "Release approval",
+            "Publish this release?"
+          ],
+          "shot": "inbox-320"
+        }
+      ]
+    },
+    {
+      "name": "setup-key-360",
+      "secrets": {},
+      "server": [
+        {
+          "method": "GET",
+          "path": "/api/attention",
+          "body": {
+            "unread_threads": 1,
+            "pending_registrations": 0,
+            "refused_bridges": 0
+          },
+          "headers": {
+            "Agention-API": "10"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "see": [
+            "Key scopes: threads:read, threads:write and sessions:read."
+          ],
+          "shot": "setup-key-360",
+          "status": "signed out"
+        }
+      ],
+      "size": [
+        360,
+        900
       ]
     }
   ]

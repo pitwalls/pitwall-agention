@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.2.2
+
+- Simplify setup into one step card with one primary action, collapsed connection/key options and separate server-reachability and inbox-authentication status.
+- Use a resizable thread sidebar on wide tiles and a collapsible thread chooser on small tiles; group messages, questions and reply controls with wrapping labels and a compact toolbar.
+- Reconnect the inbox when the included server's health check becomes ready, including after a supervised restart.
+- Retry an initial connection failure automatically while the included server finishes starting, without replacing the saved API key or restarting the process.
+- Distinguish unreadable secure-store keys and keys containing line breaks from invalid server addresses.
+- Show an indeterminate progress bar and the current runtime/server-file preparation stage, with a clear explanation that work continues when switching tiles.
+- Avoid duplicate setup-error banners and describe runtime preparation failures without claiming every failure is a download or signature error.
+- Include the canonical server-origin fix from 4.2.1.
+
 ## 4.2.1
 
 - Use the validated canonical server origin after the address step, preventing a trailing slash from producing double-slash page and API paths. Covers both Pitwall web tiles and the explicit external-browser fallback.

@@ -131,18 +131,18 @@ impl Inbox {
         }
     }
     pub(super) fn render_advanced(&mut self, cx: &mut Cx<Self>) -> AnyElement {
-        let mut panel = v_flex().gap_2().px_2().child(
-            button(if self.advanced.open {
+        let mut panel = v_flex().id("inbox-tools").w_full().min_w(px(0.)).gap_2().px_2().child(
+            h_flex().id("tools-toggle").flex_wrap().child(button(if self.advanced.open {
                 "Hide tools"
             } else {
-                "Search, views and agent connections"
+                "More tools"
             })
             .id("advanced-tools")
             .small()
             .on_click(cx.listener(|t: &mut Inbox, _, cx| {
                 t.advanced.open = !t.advanced.open;
                 cx.notify();
-            })),
+            }))),
         );
         if !self.advanced.open {
             return panel.into_any();
