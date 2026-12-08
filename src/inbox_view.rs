@@ -464,7 +464,6 @@ impl Inbox {
                         }
                         let id = key.ask_id(ask.number);
                         let held = self.pending_ask(&id);
-                        let queued = self.sending.held().iter().find(|h| h.item.ask_id.as_deref() == Some(&id)).map(|h| (h.id, h.left));
                         let posting = self.posting.values().any(|p| p.ask_id.as_deref() == Some(&id));
                         let mut card = v_flex()
                             .id(format!("ask-{}", ask.number))
@@ -537,13 +536,13 @@ impl Inbox {
                                     .flex_wrap()
                                     .gap_2()
                                     .child(
-                                        button(if queued.is_some() { "Waiting to send…" } else if posting { "Sending…" } else if held { "Not sent" } else { "Send answer" })
+                                        button(if posting { "Sending…" } else if held { "Not sent" } else { "Send answer" })
                                             .id("send-answer")
                                             .primary()
                                             .disabled(held || !can_send)
                                             .on_click(cx.listener(move |t: &mut Inbox, _, cx| {
                                                 let id = send_key.ask_id(number);
-                                                t.hold_answer(
+                                                t.send_answer(
                                                     send_key.clone(),
                                                     Answer {
                                                         ask: number,
@@ -566,7 +565,7 @@ impl Inbox {
                                     .child(
                                         button("Decline").id("decline").disabled(held).on_click(
                                             cx.listener(move |t: &mut Inbox, _, cx| {
-                                                t.hold_answer(
+                                                t.send_answer(
                                                     decline_key.clone(),
                                                     Answer {
                                                         ask: number,
@@ -580,19 +579,7 @@ impl Inbox {
                                         ),
                                     ),
                             );
-                        if let Some((send_id, seconds)) = queued {
-                            card = card.child(v_flex().id("answer-send-status").w_full().min_w(px(0.)).gap_2()
-                                .child(text(format!("Sending in {seconds} s. You can undo or send now.")).text_sm().text_color(Token::Text2).w_full().min_w(px(0.)))
-                                .child(h_flex().flex_wrap().gap_2()
-                                    .child(button("Send now").id("send-answer-now").primary().on_click(cx.listener(move |t: &mut Inbox, _, cx| {
-                                        if let Some(pending) = t.sending.send_now(send_id, cx) { t.post(pending, cx); t.publish(); }
-                                        cx.notify();
-                                    })))
-                                    .child(button("Undo").id("undo-answer").on_click(cx.listener(move |t: &mut Inbox, _, cx| {
-                                        if let Some(pending) = t.sending.undo(send_id, cx) { t.restore_draft(&pending); t.publish(); }
-                                        cx.notify();
-                                    })))));
-                        } else if posting {
+                        if posting {
                             card = card.child(h_flex().id("answer-send-status").gap_2().child(spinner()).child(text("Sending your answer…").text_sm()));
                         }
                         message_view = message_view.child(card);
@@ -608,6 +595,7 @@ impl Inbox {
                 let id = format!("{}:reply", key.id());
                 let draft_id = id.clone();
                 let reply_key = key.clone();
+                let reply_posting = self.posting.values().any(|pending| pending.key == key && pending.ask_id.is_none() && !pending.start && !pending.write.extra.contains_key("replaces"));
                 let settle_key = key.clone();
                 let web_thread = format!("{}/t/{}", self.server, key.number);
                 right = right.child(
@@ -658,17 +646,17 @@ impl Inbox {
                                                 )),
                                         )
                                         .child(
-                                            button("Send reply")
+                                            button(if reply_posting { "Sending…" } else { "Send reply" })
                                                 .id("send-reply")
                                                 .primary()
                                                 .disabled(
-                                                    self.drafts
+                                                    reply_posting || self.drafts
                                                         .get(&id)
                                                         .is_none_or(|s| s.trim().is_empty()),
                                                 )
                                                 .on_click(cx.listener(
                                                     move |t: &mut Inbox, _, cx| {
-                                                        t.hold_reply(reply_key.clone(), cx)
+                                                        t.send_reply(reply_key.clone(), cx)
                                                     },
                                                 )),
                                         ),
@@ -705,6 +693,7 @@ impl Inbox {
             .flex_1()
             .overflow_y_scroll()
             .child(right);
+        let creating_thread = self.posting.values().any(|pending| pending.start);
         let mut body = v_flex()
             .size_full()
             .min_w(px(0.))
@@ -721,8 +710,9 @@ impl Inbox {
                     .border_b_1()
                     .border_color(Token::Line)
                     .child(
-                        button("New thread")
+                        button(if creating_thread { "Creating thread…" } else { "New thread" })
                             .id("new-thread")
+                            .disabled(creating_thread)
                             .small()
                             .on_click(cx.listener(|t: &mut Inbox, _, cx| {
                                 t.compose = Compose::default();

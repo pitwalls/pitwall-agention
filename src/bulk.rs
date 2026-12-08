@@ -205,7 +205,7 @@ impl Inbox {
             if generation!=t.generation{return;}
             t.bulk.busy=false;
             match r{
-                Ok(r)if r.ok()=>{t.bulk.selected.clear();if let Ok(v)=r.json::<Value>(){t.bulk.notice=Some(format!("Updated {} threads; kept {} with open or newer questions.",v["acted"].as_array().map_or(0,Vec::len),v["kept"].as_array().map_or(0,Vec::len)));}t.refresh(cx);t.load_attention(cx);}
+                Ok(r)if r.ok()=>{t.bulk.selected.clear();if let Ok(v)=r.json::<Value>(){t.bulk.notice=Some(format!("Updated {} threads; kept {} with open or newer questions.",v["acted"].as_array().map_or(0,Vec::len),v["kept"].as_array().map_or(0,Vec::len)));}t.refresh(cx);}
                 Ok(r)if r.status==401=>{let _=t.response(Ok(r),cx);}
                 Ok(r)if r.status==409=>{t.bulk.needs_refresh=true;t.bulk.snapshot=None;t.bulk.notice=Some("Search results changed. Nothing was applied; refresh and review the matching count again.".into());}
                 _=>{t.bulk.needs_refresh=true;t.bulk.snapshot=None;t.bulk.notice=Some("The bulk action was not confirmed. Check your key's threads:write scope and network, then refresh before deciding again. It was not retried.".into());}

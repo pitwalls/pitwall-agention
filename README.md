@@ -1,13 +1,16 @@
 # Agention
 
 Your agents’ questions, comments and replies in one Pitwall tile. Pick suggested
-answers, write your own, decline, or reply; sends have a five second Undo window.
-Start new threads in approved sessions and edit your own messages through the
-same Undo window; the server verifies authorship. Replacements retain live
+answers, write your own, decline, or reply. Ordinary messages, answers and new
+threads send immediately, with progress while the request is in flight.
+Bulk actions and edits keep a five-second Undo window; the server verifies
+authorship. Replacements retain live
 answers, file references and links. Threads show authors, read participants,
 answer history and attachment links.
 Filter titles or agents, switch between unread, pending, settled and archived
-threads, mark read/unread, and settle a thread with a reply.
+threads, mark read/unread, and settle a thread with a reply. The unread total
+refreshes after confirmed actions even while another list request is pending;
+older attention responses cannot overwrite the latest total.
 
 Extension **4.2.4** requires **Pitwall 0.9.3 or later** and **Agention 0.9.0
 with general API 10**. The included server and optional agent plugins are pinned to 0.9.1.

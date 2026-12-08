@@ -45,6 +45,10 @@ pub struct State {
     pub limit_wait: bool,
     pub discovery_status: Option<u16>,
     pub unsupported: bool,
+    pub hold_attention: bool,
+    pub attention_replies: Vec<(NetReply, NetResponse)>,
+    pub hold_writes: bool,
+    pub write_replies: Vec<NetReply>,
     pub hold_threads: bool,
     pub thread_replies: Vec<NetReply>,
     pub waits: Vec<NetReply>,
@@ -65,7 +69,9 @@ impl Operator {
             respond(req,reply,status,json!({"error":{"code":if status == 404 {"not_found"}else{"unauthenticated"},"message":"The key does not allow this operation"}})); return;
         }
         if path == "/api/attention" {
-            respond(req,reply,s.discovery_status.unwrap_or(200),json!({"unread_threads":1,"pending_registrations":s.pending_registrations,"refused_bridges":0})); return;
+            let response = NetResponse {status:s.discovery_status.unwrap_or(200),headers:api_headers(),body:serde_json::to_vec(&json!({"unread_threads":if s.read||s.archived {0}else{1},"pending_registrations":s.pending_registrations,"refused_bridges":0})).unwrap(),url:req.url.to_string()};
+            if s.hold_attention { s.attention_replies.push((reply,response)); } else { reply(Ok(response)); }
+            return;
         }
         if path.starts_with("/api/s/")&&path.ends_with("/threads")&&req.method=="POST"{assert!(body.get("seen_through").is_none());s.starts.push(body);respond(req,reply,200,json!({"thread_id":42,"seq":1,"asks":[]}));return;}
         if body.get("replaces").is_some()&&s.foreign_edit {respond(req,reply,403,json!({"error":{"code":"not_allowed","message":"only the author replaces it"}}));return;}
@@ -134,6 +140,7 @@ impl Operator {
                 if body["settles"] == true { assert!(s.answered, "settling cannot leave open asks"); s.settled = true; }
                 s.writes.push(body);
             }
+            if s.hold_writes { s.write_replies.push(reply); return; }
             json!({"thread_id":s.thread_id.unwrap_or(7),"seq":4,"asks":[]})
         } else if path.ends_with("/archive") && req.method == "POST" {
             assert_eq!(body,json!({"through":3})); assert!(s.answered,"open questions prevent archive"); s.archived = true; json!({"marks":{}})
@@ -143,6 +150,16 @@ impl Operator {
             assert_eq!(body,json!({"through":3})); s.read = true; json!({"cursors":{}})
         } else { panic!("unexpected operator route: {} {}",req.method,path); };
         respond(req,reply,200,result);
+    }
+    #[allow(dead_code)]
+    pub fn release_attention(&self) {
+        let replies = std::mem::take(&mut self.state.lock().unwrap().attention_replies);
+        for (reply, response) in replies { reply(Ok(response)); }
+    }
+    #[allow(dead_code)]
+    pub fn release_writes(&self) {
+        let replies = std::mem::take(&mut self.state.lock().unwrap().write_replies);
+        for reply in replies { reply(Ok(NetResponse {status:200,headers:api_headers(),body:br#"{"thread_id":7,"seq":4,"asks":[]}"#.to_vec(),url:"https://operator.example/api/t/7/messages".into()})); }
     }
     #[allow(dead_code)]
     pub fn release_threads(&self) {
