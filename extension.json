@@ -281,7 +281,7 @@
     },
     {
       "path": "screenshots/compose.png",
-      "caption": "Start a thread in an approved agent session with a five-second Undo window"
+      "caption": "Start a thread in an approved agent session"
     }
   ]
 }

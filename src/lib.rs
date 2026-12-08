@@ -40,6 +40,8 @@ struct Inbox {
     setup_connection: bool,
     disclosures:BTreeMap<String,bool>,
     attention: Attention,
+    attention_epoch: u64,
+    attention_request: Option<net::RequestId>,
     widths: BTreeMap<String, f32>,
     generation: u64,
     threads: Vec<Thread>,
@@ -91,7 +93,7 @@ impl Tile for Inbox {
             Event::AskAnswered(a) => {
                 let found = self.details.iter().find_map(|(k, d)| d.messages.iter().filter(|m| m.live).flat_map(|m| &m.asks).find(|q| q.open && k.ask_id(q.number) == a.id).map(|q| (k.clone(), q.number)));
                 if let Some((key, ask)) = found {
-                    self.hold_answer(key, Answer { ask, declined: a.declined, picks: if a.declined { vec![] } else { a.picks.clone() }, text: if a.declined { None } else { a.text.clone().filter(|s| !s.trim().is_empty()) } }, cx);
+                    self.send_answer(key, Answer { ask, declined: a.declined, picks: if a.declined { vec![] } else { a.picks.clone() }, text: if a.declined { None } else { a.text.clone().filter(|s| !s.trim().is_empty()) } }, cx);
                     asks::reply(&a.id, None);
                 } else { asks::reply(&a.id, Some("This question changed. Open the inbox to refresh it.")); }
             }
@@ -111,6 +113,8 @@ impl Inbox {
     fn restart(&mut self, cx: &mut Cx<Self>) {
         self.checking_connection = false; self.connection_verified = 0;
         self.generation += 1;
+        self.attention_epoch += 1;
+        if let Some(request) = self.attention_request.take() { cx.cancel_fetch(request); }
         self.connection_issue = None;
         self.cancel_bulk(cx);
         self.cancel_queued(cx);
@@ -133,11 +137,18 @@ impl Inbox {
     }
     fn load_attention(&mut self, cx: &mut Cx<Self>) {
         let generation = self.generation;
-        let _ = cx.fetch(self.request("/api/attention"), move |t, r, cx| {
-            if generation != t.generation { return; }
+        self.attention_epoch += 1;
+        let epoch = self.attention_epoch;
+        if let Some(request) = self.attention_request.take() { cx.cancel_fetch(request); }
+        match cx.fetch(self.request("/api/attention"), move |t, r, cx| {
+            if generation != t.generation || epoch != t.attention_epoch { return; }
+            t.attention_request = None;
             if let Some(response) = t.response(r, cx) { if let Ok(attention) = response.json::<Attention>() { t.attention = attention; t.publish(); } }
             cx.notify();
-        });
+        }) {
+            Ok(request) => self.attention_request = Some(request),
+            Err(error) => { self.connection_failed(&error); self.schedule(cx, None); }
+        }
     }
     fn load_sessions(&mut self, cursor: Option<String>, cx: &mut Cx<Self>) {
         let generation = self.generation;
@@ -158,6 +169,7 @@ impl Inbox {
     }
     fn refresh(&mut self, cx: &mut Cx<Self>) {
         if self.signed_out { return; }
+        self.load_attention(cx);
         if self.refreshing { self.refresh_again = true; return; }
         self.refreshing = true;
         self.bulk.snapshot=None;
@@ -237,8 +249,7 @@ impl Inbox {
             match r.json::<WaitPage>() {
                 Ok(page) => {
                     t.since = Some(page.since); t.backoff = 1;
-                    t.load_attention(cx);
-                    if !page.threads.is_empty() { t.refresh(cx); }
+                    if !page.threads.is_empty() { t.refresh(cx); } else { t.load_attention(cx); }
                     // A minimum delay also prevents a broken server returning instantly from spinning.
                     t.schedule(cx, Some(1));
                 }
@@ -297,22 +308,22 @@ impl Inbox {
         self.sending.held().iter().any(|h| h.item.ask_id.as_deref() == Some(id))
             || self.failed.iter().chain(self.posting.values()).any(|p| p.ask_id.as_deref() == Some(id))
     }
-    fn hold_answer(&mut self, key: ThreadKey, answer: Answer, cx: &mut Cx<Self>) {
+    fn send_answer(&mut self, key: ThreadKey, answer: Answer, cx: &mut Cx<Self>) {
         if answer.text.as_ref().is_some_and(|s| s.chars().count() > 4000) {
             ui::toast("Keep your answer within 4,000 characters.", Tone::Warn); return;
         }
         let id = key.ask_id(answer.ask);
         if self.pending_ask(&id) { return; }
         let pending = Pending { write: Write { request_id: uuid::Uuid::new_v4().to_string(), extra: BTreeMap::new(), attachments: vec![], seen_through: self.seen(&key), answers: vec![answer], text: None, settles: false }, key, ask_id: Some(id), start:false };
-        self.sending.hold(pending, "Your answer", cx, sending, Inbox::post); self.publish();
+        self.post(pending, cx); self.publish(); cx.notify();
     }
-    fn hold_reply(&mut self, key: ThreadKey, cx: &mut Cx<Self>) {
+    fn send_reply(&mut self, key: ThreadKey, cx: &mut Cx<Self>) {
         let id = format!("{}:reply", key.id());
         let Some(text) = self.drafts.get(&id).filter(|s| !s.trim().is_empty()).cloned() else { return; };
         if text.chars().count() > 1000 { ui::toast("Keep your reply within 1,000 characters.", Tone::Warn); return; }
         self.drafts.remove(&id);
         let pending = Pending { write: Write { request_id: uuid::Uuid::new_v4().to_string(), extra: BTreeMap::new(), attachments: self.uploads.remove(&key).unwrap_or_default().into_iter().map(|u|UploadRef{upload:u.upload}).collect(), seen_through: self.seen(&key), answers: vec![], text: Some(text), settles: self.settle_reply.remove(&key).unwrap_or(false) }, key, ask_id: None, start:false };
-        self.sending.hold(pending, "Your reply", cx, sending, Inbox::post);
+        self.post(pending, cx); cx.notify();
     }
     fn cancel_queued(&mut self, cx: &mut Cx<Self>) {
         let held: Vec<u64> = self.sending.held().iter().map(|h| h.id).collect();

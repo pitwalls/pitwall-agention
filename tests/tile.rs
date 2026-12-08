@@ -55,24 +55,26 @@ fn a_narrow_search_exposes_results_and_can_clear_an_empty_filter() {
     assert!(!tile.text_snapshot().contains("No matching threads"));
 }
 #[test]
-fn answers_a_suggestion_after_the_take_back_window() {
+fn answers_a_suggestion_immediately_without_advancing_the_clock() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
     tile.click_key("pick-0").click_key("send-answer");
-    assert!(fake.state.lock().unwrap().writes.is_empty());
-    tile.advance(Duration::from_secs(6));
+    assert_eq!(fake.state.lock().unwrap().writes.len(),1);
     let s=fake.state.lock().unwrap();
     assert_eq!(s.writes.len(),1);
     assert_eq!(s.writes[0]["answers"][0]["picks"],serde_json::json!([0]));
 }
 #[test]
-fn take_back_keeps_the_question_open_and_never_posts() {
+fn an_answer_in_flight_shows_progress_and_does_not_send_again() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
-    tile.click_key("pick-0").click_key("send-answer").click_key("take-back-1");
-    tile.advance(Duration::from_secs(8));
-    assert!(fake.state.lock().unwrap().writes.is_empty());
-    assert_eq!(tile.asks().len(),1);
+    fake.state.lock().unwrap().hold_writes=true;
+    tile.resize("main",320.,640.).click_key("pick-0").click_key("send-answer");
+    assert_eq!(fake.state.lock().unwrap().writes.len(),1);
+    assert!(tile.text_snapshot().contains("Sending your answer"));
+    assert!(matches!(tile.find_key("send-answer").unwrap().node.element,pitwall_extension_test::Element::Button(ref button) if button.disabled));
+    tile.advance(Duration::from_secs(8));assert_eq!(fake.state.lock().unwrap().writes.len(),1);
+    fake.release_writes();tile.settle();assert!(tile.asks().is_empty());
 }
 #[test]
 fn own_words_decline_and_reply_use_operator_messages() {
@@ -128,13 +130,11 @@ fn wait_reuses_cursor_and_never_overlaps() {
     assert!(s.requests.iter().any(|(_,url,_)| url.contains("since=position-next")));
 }
 #[test]
-fn floating_control_answers_have_the_same_take_back_window() {
+fn floating_control_answers_send_immediately() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
     let id=tile.asks()[0].id.clone();
     tile.answer(&id,&[1]);
-    assert!(fake.state.lock().unwrap().writes.is_empty());
-    tile.advance(Duration::from_secs(6));
     assert_eq!(fake.state.lock().unwrap().writes[0]["answers"][0]["picks"],serde_json::json!([1]));
 }
 #[test]
@@ -173,25 +173,25 @@ fn rate_limits_wait_for_retry_after_before_requesting_again() {
     assert_eq!(fake.state.lock().unwrap().waits.len(),1);
 }
 #[test]
-fn changing_settings_cancels_queued_sends() {
+fn changing_settings_ignores_an_old_send_confirmation() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
-    tile.click_key("decline");
-    tile.set_setting("server",Some(""));
-    tile.advance(Duration::from_secs(8));
-    assert!(fake.state.lock().unwrap().writes.is_empty());
-    assert!(tile.asks().is_empty());
+    fake.state.lock().unwrap().hold_writes=true;
+    tile.click_key("decline");assert_eq!(fake.state.lock().unwrap().writes.len(),1);
+    tile.set_setting("server",Some(""));fake.release_writes();tile.settle();
+    assert!(tile.asks().is_empty());assert!(matches!(tile.status(),Some((ConnState::SignedOut,_))));
 }
 #[test]
-fn taking_back_a_reply_preserves_the_new_draft_too() {
+fn a_reply_sends_immediately_and_its_confirmation_keeps_the_next_draft() {
     let (fake,mut tile)=start();
     tile.wait_for_text("Publish this release?",Duration::from_secs(3));
+    fake.state.lock().unwrap().hold_writes=true;
     tile.type_into("reply","First reply").click_key("send-reply");
-    tile.type_into("reply","Next thought").click_key("take-back-1");
-    let snapshot=tile.text_snapshot();
-    assert!(snapshot.contains("First reply") && snapshot.contains("Next thought"),"{snapshot}");
-    tile.advance(Duration::from_secs(8));
-    assert!(fake.state.lock().unwrap().writes.is_empty());
+    assert_eq!(fake.state.lock().unwrap().writes.len(),1);
+    assert!(matches!(tile.find_key("send-reply").unwrap().node.element,pitwall_extension_test::Element::Button(ref button) if button.disabled));
+    tile.type_into("reply","Next thought");fake.release_writes();tile.settle();
+    assert!(tile.text_snapshot().contains("Next thought"));
+    assert_eq!(fake.state.lock().unwrap().writes[0]["text"],"First reply");
 }
 #[test]
 fn global_thread_ids_and_version_header_are_used_for_every_operation() {
@@ -243,30 +243,38 @@ fn resolved_questions_allow_a_settling_reply() {
 }
 
 #[test]
-fn answer_countdown_is_visible_at_the_controls_and_send_now_posts_exactly_once() {
-    let (fake, mut tile) = start();
+fn unread_total_refreshes_after_read_without_waiting_for_another_message() {
+    let (_, mut tile) = start();
     tile.wait_for_text("Publish this release?", Duration::from_secs(3));
-    tile.resize("main", 320., 640.).click_key("pick-0").click_key("send-answer");
-    assert!(tile.text_snapshot().contains("Sending in 5 s"));
-    assert!(tile.find_key("answer-send-status").is_some());
-    assert!(fake.state.lock().unwrap().writes.is_empty());
-    tile.click_key("send-answer-now");
-    assert_eq!(fake.state.lock().unwrap().writes.len(), 1);
-    tile.advance(Duration::from_secs(8));
-    assert_eq!(fake.state.lock().unwrap().writes.len(), 1, "Send now cancels the delayed send");
-    assert!(tile.find_key("send-answer-now").is_none());
+    assert!(tile.text_snapshot().contains("badge \"1 unread\""));
+    tile.click_key("mark-read");
+    assert!(!tile.text_snapshot().contains("badge \"1 unread\""), "{}",tile.text_snapshot());
+    tile.click_key("mark-unread");
+    assert!(tile.text_snapshot().contains("badge \"1 unread\""));
 }
 
 #[test]
-fn inline_answer_undo_keeps_the_draft_and_never_posts() {
+fn an_old_attention_response_cannot_restore_a_read_unread_badge() {
     let (fake, mut tile) = start();
     tile.wait_for_text("Publish this release?", Duration::from_secs(3));
-    tile.type_into("answer-2", "After review").click_key("send-answer");
-    tile.advance(Duration::from_secs(2));
-    assert!(tile.text_snapshot().contains("Sending in 3 s"));
-    tile.click_key("undo-answer").advance(Duration::from_secs(8));
-    assert!(fake.state.lock().unwrap().writes.is_empty());
-    assert!(tile.text_snapshot().contains("After review"));
-    assert!(tile.find_key("answer-send-status").is_none());
-    assert_eq!(tile.asks().len(), 1);
+    fake.state.lock().unwrap().hold_attention = true;
+    fake.wake();tile.settle().advance(Duration::from_secs(1));
+    assert_eq!(fake.state.lock().unwrap().attention_replies.len(),1);
+    fake.state.lock().unwrap().hold_attention = false;
+    tile.click_key("mark-read");
+    assert!(!tile.text_snapshot().contains("badge \"1 unread\""));
+    fake.release_attention();tile.settle();
+    assert!(!tile.text_snapshot().contains("badge \"1 unread\""));
+}
+
+#[test]
+fn read_updates_the_total_even_while_the_thread_list_refresh_is_waiting() {
+    let (fake, mut tile) = start();
+    tile.wait_for_text("Publish this release?", Duration::from_secs(3));
+    fake.state.lock().unwrap().hold_threads = true;
+    tile.click_key("mark-unread");
+    assert!(!fake.state.lock().unwrap().thread_replies.is_empty());
+    tile.click_key("mark-read");
+    assert!(!tile.text_snapshot().contains("badge \"1 unread\""));
+    fake.state.lock().unwrap().hold_threads=false;fake.release_threads();tile.settle();
 }

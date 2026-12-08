@@ -217,8 +217,11 @@ impl Inbox {
             start,
         };
         self.compose = Compose::default();
-        self.sending
-            .hold(pending, "Your message", cx, sending, Inbox::post);
+        if pending.write.extra.contains_key("replaces") {
+            self.sending.hold(pending, "Your edit", cx, sending, Inbox::post);
+        } else {
+            self.post(pending, cx);
+        }
         cx.notify();
     }
     pub(super) fn restore_compose(&mut self, p: &Pending) -> bool {

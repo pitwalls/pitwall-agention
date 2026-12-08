@@ -33,13 +33,13 @@ fn optional_scope_error_preserves_connected_inbox_and_redacts_response_body() {
     let snapshot=tile.text_snapshot();assert!(snapshot.contains("sessions:approve"));assert!(!snapshot.contains("test-operator-key"));assert!(tile.find_key("back-to-inbox").is_some());tile.click_key("back-to-inbox");assert!(tile.text_snapshot().contains("Publish this release?"));
 }
 #[test]
-fn file_access_is_optional_and_upload_is_not_sent_until_reply_undo_expires() {
+fn file_access_is_optional_and_an_attached_reply_sends_immediately() {
     let fake=Arc::new(Operator::default());let mut tile=start(fake.clone());
     tile.type_into("upload-path","logs/build.log").click_key("upload-file");
     assert!(tile.text_snapshot().contains("Allow project file reading"));assert!(fake.state.lock().unwrap().uploads.is_empty());
     fake.wake();tile.grant("files.read");tile.type_into("upload-path","logs/build.log").click_key("upload-file");
     assert_eq!(fake.state.lock().unwrap().uploads,[b"build passed".to_vec()]);
-    tile.type_into("reply","Build output attached.").click_key("send-reply");assert!(fake.state.lock().unwrap().writes.is_empty());
+    tile.type_into("reply","Build output attached.").click_key("send-reply");assert_eq!(fake.state.lock().unwrap().writes.len(),1);
     tile.advance(Duration::from_secs(6));assert_eq!(fake.state.lock().unwrap().writes[0]["attachments"],serde_json::json!([{"upload":"abcdefghijklmnopqrstuv"}]));
 }
 #[test]
@@ -51,11 +51,10 @@ fn attachment_preview_uses_authenticated_api_and_save_needs_separate_permission(
     assert!(tile.text_snapshot().contains("Saved agention-downloads/7-3-result.png"),"{}",tile.text_snapshot());
 }
 #[test]
-fn new_thread_has_undo_and_uses_session_route_without_seen_cursor() {
+fn new_thread_sends_immediately_and_uses_session_route_without_seen_cursor() {
     let fake=Arc::new(Operator::default());let mut tile=start(fake.clone());
     tile.click_key("new-thread").type_into("new-title","Review plan").type_into("compose-text","Please review the plan.").click_key("send-compose");
-    assert!(fake.state.lock().unwrap().starts.is_empty());tile.click_key("take-back-1");assert!(tile.text_snapshot().contains("Review plan"));
-    tile.click_key("send-compose").advance(Duration::from_secs(6));let s=fake.state.lock().unwrap();assert_eq!(s.starts.len(),1);assert_eq!(s.starts[0]["title"],"Review plan");assert!(s.starts[0].get("seen_through").is_none());
+    let s=fake.state.lock().unwrap();assert_eq!(s.starts.len(),1);assert_eq!(s.starts[0]["title"],"Review plan");assert!(s.starts[0].get("seen_through").is_none());
 }
 #[test]
 fn replacing_a_person_message_keeps_files_and_live_answers_and_server_rejects_foreign_edits() {
