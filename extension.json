@@ -50,6 +50,12 @@
       "type": "text",
       "label": "Local listener",
       "default": "127.0.0.1:8080"
+    },
+    {
+      "key": "undoSends",
+      "type": "bool",
+      "label": "Wait five seconds before sending (Undo)",
+      "default": false
     }
   ],
   "permissions": {

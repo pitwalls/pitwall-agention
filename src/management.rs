@@ -397,6 +397,8 @@ impl Inbox {
                 .p_3()
                 .bg(Token::Surface2)
                 .rounded_md()
+                .child(h_flex().items_center().gap_2().min_w(px(0.))
+                .child(identity::session_logo(&agent, &name, &local))
                 .child(
                     text(
                         local
@@ -411,8 +413,8 @@ impl Inbox {
                             })
                             .unwrap_or_else(|| format!("{agent} / {name}")),
                     )
-                    .font_semibold(),
-                );
+                    .font_semibold().min_w(px(0.)).flex_1(),
+                ));
             if let Some(presence) = &session.presence {
                 if presence["quiet"] == true {
                     card = card.child(badge("Quiet").tone(Tone::Warn));
