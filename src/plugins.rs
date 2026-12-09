@@ -65,7 +65,7 @@ impl Plugins {
                 self.tasks.insert(task, (provider, step));
                 let row = self.row(provider); row.busy = true; row.failed = false;
                 row.retry = None; row.stage = Some(step);
-                row.message = Some(format!("{} Review the command approval in Pitwall. Once approved, this step has a {timeout}-second limit.", step.label()));
+                row.message = Some(format!("{} Review the command approval in Pitwall. Run allows once; Always remembers this exact command. Once approved, this step has a {timeout}-second limit.", step.label()));
             }
             Err(HostError::Denied) => self.fail(provider, step, "Allow Programs in Permissions below, then try again."),
             Err(_) => self.fail(provider, step, "Could not start the command. Check that this agent CLI is installed and try again."),
@@ -129,7 +129,7 @@ impl Inbox {
     pub(super) fn render_plugins(&mut self, cx: &mut Cx<Self>) -> AnyElement {
         let mut section = v_flex().id("plugins").w_full().min_w(px(0.)).gap_2().child(divider()).child(text("Agent plugins").font_semibold())
             .child(text("Install the plugin, restart your agent, then approve its connection in the inbox.").text_sm().text_color(Token::Text2).w_full().min_w(px(0.)))
-            .child(text("Approve commands in Pitwall. You can leave this page; approved commands continue in the background.").text_sm().text_color(Token::Text2).w_full().min_w(px(0.)));
+            .child(text("Each setup command asks separately. Run allows it once; Always remembers that exact command for this extension. The plugin check may appear before and after installation. You can leave this page while approved commands run.").text_sm().text_color(Token::Text2).w_full().min_w(px(0.)));
         if self.local_https_ready(){section=section.child(text("This local server connects agents running on this computer. Remote agents need an existing HTTPS server.").text_sm().text_color(Token::Text2).w_full().min_w(px(0.)));}
         for provider in [Provider::Claude, Provider::Codex] {
             let row = self.plugins.row(provider);
@@ -141,7 +141,7 @@ impl Inbox {
             let message = row.message.clone().unwrap_or_else(|| "Check this agent’s plugin, then install it if needed.".into());
             let primary = if let Some(stage) = row.stage { stage.label().to_string() } else if retry.is_some() { "Retry failed step".into() } else if current { "Check plugin again".into() } else if present && row.version.as_deref() == Some(PIN) && !row.enabled { "Check after enabling plugin".into() } else if present { format!("Update {} plugin", provider.label()) } else { format!("Set up {}", provider.label()) };
             section = section.child(v_flex().id(format!("plugin-{}", provider.key())).w_full().min_w(px(0.)).gap_2().p_2().border_1().border_color(Token::Line).rounded_md()
-                .child(text(provider.label()).font_semibold())
+                .child(h_flex().items_center().gap_2().child(identity::logo(provider.key())).child(text(provider.label()).font_semibold()))
                 .child(badge(state).tone(tone))
                 .children(busy.then(|| progress(None).id(format!("plugin-{}-progress", provider.key()))))
                 .child(text(message).id(format!("plugin-{}-status", provider.key())).text_sm().text_color(Token::Text2).w_full().min_w(px(0.)))

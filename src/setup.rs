@@ -77,6 +77,7 @@ impl Inbox {
                 .child(text("Your inbox is connected to this server.").text_sm().text_color(Token::Text2).min_w(px(0.)).w_full())
                 .child(button("Open inbox").id("open-inbox").primary().w_full().on_click(cx.listener(|_, _, _| ui::open_view("main")))))
                 .child(self.section("setup-more", "Connection and settings", false, cx)
+                    .child(form_row("Message sending").help("Send immediately by default. Enable a five-second Undo window for answers, replies and new threads. Edits and bulk actions always keep Undo.").child(setting_field("undoSends").id("undo-sends")))
                     .child(button("Change connection").id("edit-connection").small().w_full().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_connection = true; t.setup_flow = Flow::Choose; cx.notify(); })))
                     .child(button("Manage local server").id("setup-local").small().w_full().on_click(cx.listener(|t: &mut Inbox, _, cx| { t.setup_connection = true; t.setup_flow = Flow::LocalRuntime; cx.notify(); })))
                     .children([("Passkeys", "passkeys"), ("API keys", "api-keys"), ("Voice and dictation", "voice"), ("Notifications", "notifications"), ("Storage", "storage")].into_iter().map(|(label, slug)| button(label).id(format!("web-settings-{slug}")).small().w_full().on_click(cx.listener(move |t: &mut Inbox, _, cx| { t.open_web(format!("{}/settings/{slug}", t.server)); cx.notify(); })))))

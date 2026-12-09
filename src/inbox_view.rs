@@ -77,7 +77,7 @@ impl Inbox {
                         .min_w(px(0.))
                         .gap_1()
                         .pt_2()
-                        .child(text(label).font_semibold().min_w(px(0.)).w_full())
+                        .child(h_flex().items_center().gap_2().min_w(px(0.)).child(identity::session_logo(&pair.0, &pair.1, &local)).child(text(label).font_semibold().min_w(px(0.)).flex_1()))
                         .children((!state.is_empty()).then(|| {
                             text(state.to_string())
                                 .text_sm()
@@ -271,7 +271,9 @@ impl Inbox {
                             .w_full()
                             .min_w(px(0.))
                             .children(detail.participants.iter().map(|participant| {
-                                text(format!(
+                                h_flex().items_center().gap_2().min_w(px(0.))
+                                .children((participant.actor.kind == "session").then(|| identity::session_logo(&participant.actor.agent, &participant.actor.session, &local)))
+                                .child(text(format!(
                                     "{} · {} · read through #{}",
                                     participant.actor.label(),
                                     participant.role,
@@ -279,7 +281,7 @@ impl Inbox {
                                 ))
                                 .text_sm()
                                 .text_color(Token::Text3)
-                                .w_full()
+                                .min_w(px(0.)).flex_1())
                             })),
                     );
                 }
@@ -290,6 +292,7 @@ impl Inbox {
                             .items_center()
                             .flex_wrap()
                             .gap_2()
+                            .children((message.author.kind == "session").then(|| identity::session_logo(&message.author.agent, &message.author.session, &local)))
                             .child(
                                 text(message.author.label())
                                     .font_semibold()
@@ -536,7 +539,7 @@ impl Inbox {
                                     .flex_wrap()
                                     .gap_2()
                                     .child(
-                                        button(if posting { "Sending…" } else if held { "Not sent" } else { "Send answer" })
+                                        button(if posting { "Sending…" } else if held { "Queued for Undo" } else { "Send answer" })
                                             .id("send-answer")
                                             .primary()
                                             .disabled(held || !can_send)

@@ -331,7 +331,7 @@ impl Inbox {
             let mut body = json!({"agent":{"name":agent,"existing":known_agent},"session":{"name":session,"existing":existing}});
             if let Some(group)=self.advanced.registration_groups.get(&id).filter(|g|g.as_str()!="keep"){body["session"]["group"]=if group=="none"{Value::Null}else{group.parse::<u64>().map_or(Value::Null,|n|json!(n))};}
             if let Some(tags)=self.advanced.registration_tags.get(&id){body["session"]["tags"]=json!(tags.split(',').map(str::trim).filter(|s|!s.is_empty()).collect::<Vec<_>>());}
-            let mut row = h_flex().flex_wrap().gap_2().child(
+            let mut row = h_flex().flex_wrap().items_center().gap_2().child(identity::session_logo(&agent, &session, &agents::list().unwrap_or_default())).child(
                 text(format!(
                     "{} · {agent}/{session} · {state}",
                     r["code"].as_str().unwrap_or("")

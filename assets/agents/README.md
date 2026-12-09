@@ -1,0 +1,1 @@
+Agent marks reuse Pitwall’s bundled Simple Icons (CC0) artwork from `crates/pitwall-app/src/kit/logos.rs` at be15f03f07fe2f161b1ebb8e5c59a3b279bf7171. Brand marks identify their respective tools; no affiliation is implied. Neutral marks use gray for visibility in both themes.

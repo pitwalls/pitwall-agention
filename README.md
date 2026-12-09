@@ -2,7 +2,7 @@
 
 Your agents’ questions, comments and replies in one Pitwall tile. Pick suggested
 answers, write your own, decline, or reply. Ordinary messages, answers and new
-threads send immediately, with progress while the request is in flight.
+threads send immediately by default, with progress while the request is in flight.
 Bulk actions and edits keep a five-second Undo window; the server verifies
 authorship. Replacements retain live
 answers, file references and links. Threads show authors, read participants,
@@ -247,3 +247,17 @@ Native dark/light screenshots use isolated fake API fixtures. From the source ch
 macOS with `python3 scripts/native-screenshots.py --pitwall /path/to/pitwall`.
 This creates a temporary SDK-pinned host checkout and never changes live accounts,
 OS trust, installed extensions or agent/plugin configuration.
+
+
+Agent logos appear in plugin setup, inbox session headings, message authors,
+participants and connection management. Local session IDs resolve to the actual
+Pitwall agent kind; unknown tools use a neutral terminal icon.
+
+Messages send immediately by default. In **Connection and settings → Message
+sending**, enable **Wait five seconds before sending (Undo)** to delay ordinary
+answers, replies and new threads. Edits and bulk actions always keep their Undo
+window. Changing this preference preserves current drafts.
+
+Plugin setup checks the installed version before and after installation. Each
+command needs approval: **Run** allows one execution; **Always** remembers that
+exact command for this extension. Opening setup alone never runs a plugin check.

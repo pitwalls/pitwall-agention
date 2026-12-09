@@ -1,5 +1,6 @@
 //! Agention general API v10 inbox, generated from the public list template.
 mod model;
+mod identity;
 mod inbox_view;
 mod setup;
 mod connection;
@@ -87,9 +88,10 @@ impl Tile for Inbox {
         if self.local_https_event(event,cx) { return; }
         if self.local_server_event(event, cx) { return; }
         match event {
+            Event::SettingsChanged(Some(key)) if key == "undoSends" => cx.notify(),
             Event::SettingsChanged(_) | Event::SecretChanged { .. } | Event::GrantsChanged(_) => { self.restart(cx); cx.notify(); },
             Event::Resize { view, width, .. } => { self.widths.insert(view.clone(), *width); cx.notify(); }
-            Event::AgentsChanged => self.publish(),
+            Event::AgentsChanged => { self.publish(); cx.notify(); },
             Event::AskAnswered(a) => {
                 let found = self.details.iter().find_map(|(k, d)| d.messages.iter().filter(|m| m.live).flat_map(|m| &m.asks).find(|q| q.open && k.ask_id(q.number) == a.id).map(|q| (k.clone(), q.number)));
                 if let Some((key, ask)) = found {
@@ -315,7 +317,7 @@ impl Inbox {
         let id = key.ask_id(answer.ask);
         if self.pending_ask(&id) { return; }
         let pending = Pending { write: Write { request_id: uuid::Uuid::new_v4().to_string(), extra: BTreeMap::new(), attachments: vec![], seen_through: self.seen(&key), answers: vec![answer], text: None, settles: false }, key, ask_id: Some(id), start:false };
-        self.post(pending, cx); self.publish(); cx.notify();
+        self.send_or_hold(pending, cx); self.publish(); cx.notify();
     }
     fn send_reply(&mut self, key: ThreadKey, cx: &mut Cx<Self>) {
         let id = format!("{}:reply", key.id());
@@ -323,7 +325,14 @@ impl Inbox {
         if text.chars().count() > 1000 { ui::toast("Keep your reply within 1,000 characters.", Tone::Warn); return; }
         self.drafts.remove(&id);
         let pending = Pending { write: Write { request_id: uuid::Uuid::new_v4().to_string(), extra: BTreeMap::new(), attachments: self.uploads.remove(&key).unwrap_or_default().into_iter().map(|u|UploadRef{upload:u.upload}).collect(), seen_through: self.seen(&key), answers: vec![], text: Some(text), settles: self.settle_reply.remove(&key).unwrap_or(false) }, key, ask_id: None, start:false };
-        self.post(pending, cx); cx.notify();
+        self.send_or_hold(pending, cx); cx.notify();
+    }
+    fn send_or_hold(&mut self, pending: Pending, cx: &mut Cx<Self>) {
+        if matches!(settings::get("undoSends"), Some(settings::Value::Flag(true))) {
+            self.sending.hold(pending, "Your message", cx, sending, Inbox::post);
+        } else {
+            self.post(pending, cx);
+        }
     }
     fn cancel_queued(&mut self, cx: &mut Cx<Self>) {
         let held: Vec<u64> = self.sending.held().iter().map(|h| h.id).collect();

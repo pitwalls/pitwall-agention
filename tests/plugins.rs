@@ -154,3 +154,19 @@ fn denied_step_shows_an_error_toast_and_retry_only_repeats_that_step() {
     assert_eq!(tile.programs_run()[0].args, ["plugin", "marketplace", "add", "WayfarerLabs/agention", "--ref", "v0.9.1"]);
     assert!(!tile.text_snapshot().contains("Command did not run"));
 }
+
+#[test]
+fn opening_or_rerendering_setup_does_not_repeat_program_checks() {
+    let mut tile = plugin("claude", installed_json("claude")).setup();
+    tile.click_key("setup-agents");
+    assert!(tile.programs_run().is_empty());
+    assert!(tile.text_snapshot().contains("assets/agents/claude.svg"));
+    assert!(tile.text_snapshot().contains("assets/agents/codex.svg"));
+    assert!(tile.text_snapshot().contains("Always remembers that exact command"));
+    tile.click_key("plugin-claude-check");
+    tile.wait_for_text("Agention 0.9.1 is installed", Duration::from_secs(3));
+    tile.click_key("setup-agents").click_key("setup-agents");
+    tile.resize("setup",320.,640.).advance(Duration::from_secs(30));
+    assert_eq!(tile.program_approvals().len(),1);
+    assert_eq!(tile.programs_run().len(),1);
+}

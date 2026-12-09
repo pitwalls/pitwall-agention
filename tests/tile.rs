@@ -278,3 +278,41 @@ fn read_updates_the_total_even_while_the_thread_list_refresh_is_waiting() {
     assert!(!tile.text_snapshot().contains("badge \"1 unread\""));
     fake.state.lock().unwrap().hold_threads=false;fake.release_threads();tile.settle();
 }
+
+#[test]
+fn optional_send_delay_can_be_undone_without_posting_and_setting_keeps_drafts() {
+    let fake = Arc::new(Operator::default());
+    let mut tile = harness(fake.clone()).setting("undoSends", "true").open("main");
+    tile.type_into("reply", "A draft to keep");
+    // Harness setting changes also emit GrantsChanged; release its held
+    // fake long poll before the host cancels and replaces that request.
+    fake.wake();
+    tile.set_setting("undoSends", Some("false"));
+    assert!(tile.text_snapshot().contains("A draft to keep"));
+    fake.wake();
+    tile.set_setting("undoSends", Some("true"));
+    tile.click_key("pick-0").click_key("send-answer");
+    assert!(fake.state.lock().unwrap().writes.is_empty());
+    assert!(tile.text_snapshot().contains("Queued for Undo"));
+    tile.click_key("take-back-1").advance(Duration::from_secs(6));
+    assert!(fake.state.lock().unwrap().writes.is_empty());
+    tile.click_key("send-answer").advance(Duration::from_secs(6));
+    assert_eq!(fake.state.lock().unwrap().writes.len(), 1);
+}
+
+#[test]
+fn inbox_identity_uses_actual_local_provider_and_updates_when_agents_change() {
+    let fake = Arc::new(Operator::default());
+    let mut a = agent("agent-one", "Builder");
+    a.kind = "codex".into(); a.kind_name = "Codex".into();
+    let mut tile = Harness::build(env!("CARGO_MANIFEST_DIR"))
+        .setting("server", "https://operator.example").secret("apiKey", "test-operator-key")
+        .grant("net").grant("agents.read").agent(a.clone())
+        .serve(move |r,p| fake.handle(r,p)).open("main");
+    let snapshot = tile.text_snapshot();
+    assert_eq!(snapshot.matches("image asset=assets/agents/codex.svg").count(), 3, "{snapshot}");
+    assert!(!snapshot.contains("assets/agents/claude.svg"));
+    a.kind = "gemini".into();
+    tile.set_agents(vec![a]);
+    assert!(tile.text_snapshot().contains("assets/agents/gemini.svg"));
+}

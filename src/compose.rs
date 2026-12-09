@@ -1,4 +1,4 @@
-//! Starting a thread and replacing an operator message use the same Undo queue.
+//! Start threads immediately by default; edits and optional delayed sends have Undo.
 use super::*;
 use serde_json::{json, Value};
 #[derive(Default)]
@@ -220,7 +220,7 @@ impl Inbox {
         if pending.write.extra.contains_key("replaces") {
             self.sending.hold(pending, "Your edit", cx, sending, Inbox::post);
         } else {
-            self.post(pending, cx);
+            self.send_or_hold(pending, cx);
         }
         cx.notify();
     }
